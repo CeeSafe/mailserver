@@ -1,0 +1,18 @@
+{
+  "benchmark": {
+    "label": "baseline",
+    "timestamp": "2026-11-28T21:00:43Z",
+    "git_commit": "d20158c",
+    "git_dirty": 1,
+    "ceesafec_version": "0.95.28"
+  },
+  "metrics": {
+    "diagnostics_count": 0,
+    "check_time_ms": 798,
+    "build_time_ms": 34959,
+    "binary_size_bytes": 2719264,
+    "binary_size_mb": 2.59,
+    "test_results": {"duration": 125420, "count": 17, "passed": 17},
+    "format_issues":        0
+  }
+}

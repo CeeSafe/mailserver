@@ -1,0 +1,46 @@
+╔════════════════════════════════════════════════════════════════╗
+║          MAILSERVER BENCHMARK - BASELINE RESULTS              ║
+║                  Before Refactoring                            ║
+╚════════════════════════════════════════════════════════════════╝
+
+Captured: 2026-11-28 23:58:00 UTC
+Git Commit: d20158c
+CeeSafe Version: 0.95.28
+Full Results: .benchmarks/results/benchmark_20261128_235800.json
+
+┌─ PERFORMANCE METRICS ──────────────────────────────────────────┐
+│                                                                │
+│  Diagnostics Count ................ 0 (✓ clean)              │
+│  Compiler Check Time .............. 798 ms                   │
+│  Full Build Time .................. 34,959 ms (~35 seconds)   │
+│  Binary Size ...................... 2.59 MB (2,719,264 bytes)  │
+│  Test Execution Time .............. 125,420 ms (~125 seconds) │
+│                                                                │
+└─ QUALITY METRICS ─────────────────────────────────────────────┐
+│                                                                │
+│  Total Tests ...................... 17                        │
+│  Tests Passed ..................... 17/17 (✓ 100%)            │
+│  Format Issues .................... 0 (✓ clean)              │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
+
+REGRESSION THRESHOLDS:
+  • Build time:    ≤ 36,708 ms  (baseline + 5%)
+  • Binary size:   ≤ 2.72 MB    (baseline + 5%)
+  • Check time:    ≤ 838 ms     (baseline + 5%)
+  • Test time:     ≤ 131,691 ms (baseline + 5%)
+
+QUICK COMMANDS:
+  • Run after-refactor:  ./benchmark.sh run after-refactoring
+  • Compare results:     ./benchmark.sh compare <before> <after>
+  • List all runs:       ./benchmark.sh list
+
+USAGE:
+  After completing all refactoring phases:
+    1. ./benchmark.sh run after-refactoring
+    2. ./benchmark.sh compare \
+         .benchmarks/results/benchmark_20261128_235800.json \
+         .benchmarks/results/benchmark_<NEW>.json
+  
+  Result should show: "✓ No performance regressions detected"
+
