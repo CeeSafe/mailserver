@@ -50,7 +50,5 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.TAGS }}
           build-contexts: |
-            ceesafelibs=git://github.com/CeeSafe/CeeSafeLibs.git
-            postgresclient=git://github.com/CeeSafe/PostgresClient.git#main
-          cache-from: type=registry,ref=vkuttyp/mailserver:buildcache
-          cache-to: type=registry,ref=vkuttyp/mailserver:buildcache,mode=max
+            ceesafelibs=https://github.com/CeeSafe/CeeSafeLibs.git
+            postgresclient=https://github.com/CeeSafe/PostgresClient.git#main
