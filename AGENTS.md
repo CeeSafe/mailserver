@@ -2,7 +2,7 @@
 
 # Using CeeSafe
 
-This package is written in CeeSafe, a memory-safe systems programming language with C#/TypeScript-style syntax that
+This package is written in CeeSafe, a memory-safe systems programming language with modern syntax that
 `ceesafec` compiles ahead of time to C. Ownership and borrowing are checked at compile time; there is no garbage
 collector. CeeSafe is new: code that looks right from C#, TypeScript or Rust often is not CeeSafe. Check every edit with the
 compiler, and read the guide for agents: https://ceesafe.github.io/CeeSafe/guide/for-agents (the whole guide and
@@ -45,13 +45,21 @@ run code in a sandbox. The specification is embedded in `ceesafec`, so its answe
 
 ## Common mistakes
 
-- There is no `~`: complement with `x ^ 0xFFFFFFFF`. There are no type aliases, tuples or `==` on arrays.
+- There is no `~`: complement with `x ^ 0xFFFFFFFF`. There are no type aliases or tuples, and no `==` on structs.
+- An optional's fallback is `o ?? value`; `o.isSome()` and `o.isNull()` test it. `let _ = f();` discards a value.
 - Indexes are `usize`. `0..4` is a `usize` range when the body indexes with its variable, else `i32`; `0..values.length` is `usize`.
-- `if` and `match` expressions take expressions, not blocks: `let s = if (x < 0) -1 else 1;`.
+- `if` and `match` expressions take expressions, `let s = if (x < 0) -1 else 1;`, or blocks that end with their value
+  without `;`; a statement's block has no value.
 - A variable that changes is `var`; a `let` cannot be assigned. A `borrow mut` argument is written `mut x`.
-- `as` converts only without loss; `truncate<u8>(x)` wraps.
-- Bind a constant or a temporary to a local before slicing it or asking its `.length`.
-- Pass a function or closure as a parameter and call the parameter; a field holding one cannot be called.
+- `as` converts only without loss; `truncate<u8>(x)` wraps; `checkedTruncate<i64>(n)` (an optional) and
+  `saturatingTruncate<u8>(n)` check or clamp, for integers and floats.
+- `for (part in text.split(","))` loops over any value with `fn next(borrow mut this) -> T?`.
+- A multi-line string is a raw `"""` literal: the closing `"""` line's indentation is removed, and there are no escapes.
+- A function that always exits returns `never`: `fn die(m: StringView) -> never { …; Process.exit(1); }`.
+- An `async move` child (`s.spawn`, `set.spawn`, `Async.timeout`/`race`/`all`) owns its captures and may move them.
+- A view of a temporary, `make().view()`, lasts until the end of its statement: to keep it, bind the value to a local.
+- There is no string interpolation: `"x = {x}"` prints `{x}` (warning N0400); write the value in a call of its own.
+- A function or closure in a field is called as `c.step(n)`; a struct that borrows a closure has a region parameter.
 - A `StringView` inside an enum or struct needs a region parameter; for fixed messages, use an enum of reasons.
 - A method cannot have the name of a field.
 - Look a name up before deciding it does not exist: MCP `ceesafe_api` (`TextWriter.decimal`, `Process.argument`), or

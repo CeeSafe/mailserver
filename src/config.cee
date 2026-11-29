@@ -334,17 +334,17 @@ fn text(into: borrow mut String, value: StringView, line: usize) -> Result<void,
         return Err(fail(line, "expected a quoted string"));
     }
     into.clear();
-    match (into.append(value[1..value.length - 1])) {
-        Ok() => { return Ok(); }
-        Err(_) => { return Err(fail(line, "out of memory")); }
-    }
+    return match (into.append(value[1..value.length - 1])) {
+        Ok() => Ok(),
+        Err(_) => Err(fail(line, "out of memory")),
+    };
 }
 
 fn integer(value: StringView, line: usize) -> Result<u64, ConfigError> {
-    match (value.parseInt<u64>()) {
-        Some(n) => { return Ok(n); }
-        null => { return Err(fail(line, "expected a number")); }
-    }
+    return match (value.parseInt<u64>()) {
+        Some(n) => Ok(n),
+        null => Err(fail(line, "expected a number")),
+    };
 }
 
 fn boolean(value: StringView, line: usize) -> Result<bool, ConfigError> {
