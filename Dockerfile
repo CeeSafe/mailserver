@@ -6,7 +6,7 @@
 #
 # The container listens on unprivileged ports (see deploy/mailserver.toml.example); compose maps the public ones.
 
-ARG CEESAFE_VERSION=v0.95.32
+ARG CEESAFE_VERSION=v0.95.36
 
 FROM debian:bookworm-slim AS build
 ARG CEESAFE_VERSION

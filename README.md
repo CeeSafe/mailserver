@@ -164,7 +164,7 @@ cd mailserver
 ```
 
 **You need:**
-- `ceesafec`; the Dockerfile pins v0.95.32;
+- `ceesafec`; the Dockerfile pins v0.95.36;
 - a C compiler and OpenSSL 3 (on macOS, Homebrew's `openssl@3`);
 - Postgres 14 or later;
 - the sibling checkouts `../PostgresClient` and `../../CeeSafeLibs` (above).
