@@ -15,7 +15,7 @@ public enum XmlError {
     TooDeep,
     /// A DOCTYPE: not accepted.
     Unsupported,
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
 
 /// What a node is.
@@ -42,11 +42,6 @@ struct XmlNode {
     next: usize;
 }
 
-fn oomXml(r: Result<void, AllocError>) -> Result<void, XmlError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(XmlError.OutOfMemory),
-};
-
 /// A checked XML document. Nodes are named by index; the root element is 0.
 @noncopy
 public struct XmlDocument {
@@ -70,7 +65,7 @@ public struct XmlDocument {
 
     fn keep(borrow mut this, text: Slice<u8>) -> Result<XmlSpan, XmlError> {
         let start = this.bytes.length;
-        oomXml(this.bytes.extend(text))?;
+        this.bytes.extend(text)?;
         return Ok(XmlSpan { start: start, end: this.bytes.length });
     }
 
@@ -85,7 +80,7 @@ public struct XmlDocument {
             }
         }
         let span = this.keep(uri)?;
-        oomXml(this.spaces.push(span))?;
+        this.spaces.push(span)?;
         return Ok(this.spaces.length - 1);
     }
 
@@ -94,14 +89,9 @@ public struct XmlDocument {
     fn addNode(borrow mut this, kind: XmlKind, space: usize, name: XmlSpan, value: XmlSpan) -> Result<usize, XmlError> {
         let index = this.nodes.length;
         let parent = this.parentNow();
-        oomXml(this.nodes.push(XmlNode {
-            kind: kind,
-            space: space,
-            name: name,
-            value: value,
-            parent: parent,
-            next: index + 1,
-        }))?;
+        this.nodes.push(
+            XmlNode { kind: kind, space: space, name: name, value: value, parent: parent, next: index + 1 },
+        )?;
         return Ok(index);
     }
 
@@ -116,12 +106,17 @@ public struct XmlDocument {
         let s = this.spaceOf(space)?;
         let name = this.keep(local)?;
         let index = this.addNode(XmlKind.Element, s, name, XmlSpan { start: 0, end: 0 })?;
-        oomXml(this.open.push(index))?;
+        this.open.push(index)?;
         return Ok();
     }
 
     /// An attribute of the element just opened (before its content).
-    public fn addAttribute(borrow mut this, space: Slice<u8>, local: Slice<u8>, value: Slice<u8>) -> Result<void, XmlError> {
+    public fn addAttribute(
+        borrow mut this,
+        space: Slice<u8>,
+        local: Slice<u8>,
+        value: Slice<u8>,
+    ) -> Result<void, XmlError> {
         if (this.open.length == 0) {
             return Err(XmlError.Malformed);
         }
@@ -146,7 +141,7 @@ public struct XmlDocument {
             _ => false,
         };
         if (joins && this.nodes[last].parent == this.parentNow()) {
-            oomXml(this.bytes.extend(text))?;
+            this.bytes.extend(text)?;
             this.nodes[last].value.end = this.bytes.length;
             return Ok();
         }
@@ -317,13 +312,14 @@ public struct XmlDocument {
     public fn valueText(borrow this, node: usize) -> StringView => StringView.fromUtf8(this.value(node)) ?? "";
 
     /// Whether `element` has attribute `local` with exactly `expected` as its value.
-    public fn attributeIs(borrow this, element: usize, local: StringView, expected: StringView) -> bool => match (this.attribute(
-        element,
-        local,
-    )) {
-        Some(a) => this.value(a) == expected.bytes(),
-        null => false,
-    };
+    public fn attributeIs(borrow this, element: usize, local: StringView, expected: StringView) -> bool =>
+        match (this.attribute(
+            element,
+            local,
+        )) {
+            Some(a) => this.value(a) == expected.bytes(),
+            null => false,
+        };
 
     /// The text directly inside `element` (its first run of text; for a text-only element, all of it).
     public fn text(borrow this, element: usize) -> Slice<u8> {

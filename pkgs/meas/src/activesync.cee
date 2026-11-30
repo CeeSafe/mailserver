@@ -222,27 +222,27 @@ fn versionNumber(text: StringView) -> i32 {
 fn wbxml(body: Vector<u8>) -> Result<Response, EasFail> {
     var r = match (Response.of(200, WBXML_TYPE, body)) {
         Ok(r) => r,
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     };
-    mem(r.header("MS-Server-ActiveSync", "16.1"))?;
+    r.header("MS-Server-ActiveSync", "16.1")?;
     return Ok(r);
 }
 
 fn written(w: WbxmlWriter) -> Result<Response, EasFail> => match (w.finish()) {
     Ok(b) => wbxml(b),
-    Err(_) => Err(EasFail.Memory),
+    Err(_) => Err(EasFail.Memory(AllocError.OutOfMemory)),
 };
 
 /// An empty 200 (a Sync with nothing to say, SendMail done).
 fn emptyOk() -> Result<Response, EasFail> {
     var r = Response.create(200);
-    mem(r.header("MS-Server-ActiveSync", "16.1"))?;
+    r.header("MS-Server-ActiveSync", "16.1")?;
     return Ok(r);
 }
 
 fn plain(code: u16, text: StringView) -> Result<Response, EasFail> => match (Response.text(code, text)) {
     Ok(r) => Ok(r),
-    Err(_) => Err(EasFail.Memory),
+    Err(_) => Err(EasFail.Memory(AllocError.OutOfMemory)),
 };
 
 fn options() -> Result<Response, AllocError> {
@@ -308,7 +308,7 @@ public async fn serveActiveSync(mail: borrow SmtpContext, request: borrow Reques
             r.header("Retry-After", "30")?;
             Ok(r)
         }
-        Err(EasFail.Memory) => Response.text(500, "The server could not answer."),
+        Err(EasFail.Memory(_)) => Response.text(500, "The server could not answer."),
     };
 }
 
@@ -334,9 +334,9 @@ async fn handle(mail: borrow SmtpContext, request: borrow Request, s: borrow mut
     };
     pg(params.text(agent))?;
     var version = String.create();
-    mem(version.appendNumber((s.version / 10) as i64))?;
-    mem(version.append("."))?;
-    mem(version.appendNumber((s.version % 10) as i64))?;
+    version.appendNumber((s.version / 10) as i64)?;
+    version.append(".")?;
+    version.appendNumber((s.version % 10) as i64)?;
     pg(params.text(version.view()))?;
     let rows = await query(store, sqlDevice(), params)?;
     s.device = rows.int64(0, 0) ?? 0;
@@ -417,7 +417,7 @@ async fn handle(mail: borrow SmtpContext, request: borrow Request, s: borrow mut
 
 fn emptyDocument() -> Result<XmlDocument, EasFail> => match (XmlDocument.create()) {
     Ok(d) => Ok(d),
-    Err(_) => Err(EasFail.Memory),
+    Err(_) => Err(EasFail.Memory(AllocError.OutOfMemory)),
 };
 
 // ---- Provision (MS-ASPROV) ----
@@ -505,11 +505,11 @@ async fn provision(mail: borrow SmtpContext, s: borrow Session, body: borrow Bod
     let policy = doc.find(root, NS_PROVISION, "Policy");
     var policyType = String.create();
     match (policy) {
-        Some(p) => { mem(policyType.append(childValue(doc, p, NS_PROVISION, "PolicyType")))?; }
+        Some(p) => { policyType.append(childValue(doc, p, NS_PROVISION, "PolicyType"))?; }
         null => {}
     }
     if (policyType.length == 0) {
-        mem(policyType.append("MS-EAS-Provisioning-WBXML"))?;
+        policyType.append("MS-EAS-Provisioning-WBXML")?;
     }
     // The acknowledgement (a PolicyKey and a Status) gets the final key; the first request a temporary one, with
     // the policy.
@@ -519,8 +519,8 @@ async fn provision(mail: borrow SmtpContext, s: borrow Session, body: borrow Bod
     };
     let key = newPolicyKey();
     var update = String.create();
-    mem(update.append("policy_key = "))?;
-    mem(update.appendNumber(key))?;
+    update.append("policy_key = ")?;
+    update.appendNumber(key)?;
     await setDevice(mail, s, update.view())?;
     w.start(PAGE_PROVISION, "Policies");
     w.start(PAGE_PROVISION, "Policy");
@@ -541,9 +541,9 @@ async fn provision(mail: borrow SmtpContext, s: borrow Session, body: borrow Bod
 /// Sets columns of the device's row (`assignments` is fixed SQL from this package).
 async fn setDevice(mail: borrow SmtpContext, s: borrow Session, assignments: StringView) -> Result<void, EasFail> {
     var sql = String.create();
-    mem(sql.append("UPDATE eas_devices SET "))?;
-    mem(sql.append(assignments))?;
-    mem(sql.append(", updated_at = now() WHERE id = $1"))?;
+    sql.append("UPDATE eas_devices SET ")?;
+    sql.append(assignments)?;
+    sql.append(", updated_at = now() WHERE id = $1")?;
     var params = PgParams.create();
     pg(params.int64(s.device))?;
     await query(borrow mail.store, sql.view(), params)?;
@@ -584,7 +584,7 @@ async fn settings(mail: borrow SmtpContext, s: borrow Session, body: borrow Body
     }
     w.element(PAGE_SETTINGS, "Status", "1");
     var kids = Vector<usize>.create();
-    mem(doc.children(doc.root(), mut kids))?;
+    doc.children(doc.root(), mut kids)?;
     for (k in kids.view()) {
         if (doc.is(k, NS_SETTINGS, "DeviceInformation")) {
             await saveDeviceInformation(mail, s, doc, k)?;
@@ -643,7 +643,7 @@ async fn oof(
             let state = childValue(doc, set, NS_SETTINGS, "OofState");
             var message = String.create();
             match (doc.find(set, NS_SETTINGS, "ReplyMessage")) {
-                Some(m) => { mem(message.append(doc.textView(m)))?; }
+                Some(m) => { message.append(doc.textView(m))?; }
                 null => {}
             }
             var params = PgParams.create();

@@ -121,10 +121,10 @@ async fn importCosmoMail(config: borrow Config, store: borrow MailStore) -> Resu
         var region = String.create();
         var accessKey = String.create();
         var secretKey = String.create();
-        memOk(bucket.append(if (config.s3Bucket.length > 0) config.s3Bucket.view() else "default"))?;
-        memOk(region.append(if (config.s3Region.length > 0) config.s3Region.view() else "us-east-1"))?;
-        memOk(accessKey.append(config.s3AccessKey.view()))?;
-        memOk(secretKey.append(config.s3SecretKey.view()))?;
+        bucket.append(if (config.s3Bucket.length > 0) config.s3Bucket.view() else "default")?;
+        region.append(if (config.s3Region.length > 0) config.s3Region.view() else "us-east-1")?;
+        accessKey.append(config.s3AccessKey.view())?;
+        secretKey.append(config.s3SecretKey.view())?;
         s3 = S3Source {
             endpoint: endpoint,
             bucket: bucket,
@@ -135,7 +135,7 @@ async fn importCosmoMail(config: borrow Config, store: borrow MailStore) -> Resu
     }
     let tls = match (TlsConfig.client()) {
         Ok(t) => t,
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     await copyTable(mut source, store, "domains", SRC_DOMAINS, TGT_DOMAINS)?;
     await copyTable(mut source, store, "domain aliases", SRC_DOMAIN_ALIASES, TGT_DOMAIN_ALIASES)?;
@@ -192,7 +192,7 @@ async fn reindexObjects(store: borrow MailStore) -> Result<void, StoreError> {
             var facts = ObjectFacts.create();
             let known = match (objectFacts((rows.text(r, 1) ?? "").bytes(), mut facts)) {
                 Ok(k) => k,
-                Err(_) => { return Err(StoreError.OutOfMemory); }
+                Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
             };
             if (!known || facts.start == null) {
                 continue;
@@ -215,11 +215,6 @@ async fn reindexObjects(store: borrow MailStore) -> Result<void, StoreError> {
     await sayNumber("calendar objects indexed: ", count);
     return Ok();
 }
-
-fn memOk(r: Result<void, AllocError>) -> Result<void, StoreError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(StoreError.OutOfMemory),
-};
 
 /// One table: the source's rows as one JSON document, written by `write` (which gives the rows added and the rows
 /// given).
@@ -256,12 +251,12 @@ async fn copyTable(
         }
     };
     var line = String.create();
-    memOk(line.append(what))?;
-    memOk(line.append(": "))?;
-    memOk(line.appendNumber(written.int64(0, 0) ?? 0))?;
-    memOk(line.append(" added of "))?;
-    memOk(line.appendNumber(written.int64(0, 1) ?? 0))?;
-    memOk(line.append("\n"))?;
+    line.append(what)?;
+    line.append(": ")?;
+    line.appendNumber(written.int64(0, 0) ?? 0)?;
+    line.append(" added of ")?;
+    line.appendNumber(written.int64(0, 1) ?? 0)?;
+    line.append("\n")?;
     await say(line.view());
     return Ok();
 }
@@ -338,11 +333,11 @@ async fn copyDkim(source: borrow mut PgConnection, store: borrow MailStore) -> R
         }
     }
     var line = String.create();
-    memOk(line.append("DKIM keys: "))?;
-    memOk(line.appendNumber(added))?;
-    memOk(line.append(" added of "))?;
-    memOk(line.appendNumber(truncate<i64>(rows.rowCount())))?;
-    memOk(line.append("\n"))?;
+    line.append("DKIM keys: ")?;
+    line.appendNumber(added)?;
+    line.append(" added of ")?;
+    line.appendNumber(truncate<i64>(rows.rowCount()))?;
+    line.append("\n")?;
     await say(line.view());
     return Ok();
 }
@@ -417,11 +412,11 @@ async fn copySieve(source: borrow mut PgConnection, store: borrow MailStore) -> 
         }
     }
     var line = String.create();
-    memOk(line.append("Sieve scripts: "))?;
-    memOk(line.appendNumber(added))?;
-    memOk(line.append(" added of "))?;
-    memOk(line.appendNumber(truncate<i64>(rows.rowCount())))?;
-    memOk(line.append("\n"))?;
+    line.append("Sieve scripts: ")?;
+    line.appendNumber(added)?;
+    line.append(" added of ")?;
+    line.appendNumber(truncate<i64>(rows.rowCount()))?;
+    line.append("\n")?;
     await say(line.view());
     return Ok();
 }
@@ -480,12 +475,12 @@ async fn copyMessages(
         tally.mailboxes += 1;
         if (tally.messages > before) {
             var line = String.create();
-            memOk(line.append(email))?;
-            memOk(line.append(" "))?;
-            memOk(line.append(name))?;
-            memOk(line.append(": "))?;
-            memOk(line.appendNumber(tally.messages - before))?;
-            memOk(line.append(" messages\n"))?;
+            line.append(email)?;
+            line.append(" ")?;
+            line.append(name)?;
+            line.append(": ")?;
+            line.appendNumber(tally.messages - before)?;
+            line.append(" messages\n")?;
             await say(line.view());
         }
     }
@@ -568,7 +563,7 @@ async fn copyMessage(
         return Ok();
     }
     var normal = Vector<u8>.create();
-    memOk(crlf(content.view(), mut normal))?;
+    crlf(content.view(), mut normal)?;
     let blobs = store.blobs();
     let bytes = normal.view();
     let written: Result<BlobWriter, StoreError> = await Async.blocking(() => writeBlob(blobs, bytes));
@@ -576,10 +571,10 @@ async fn copyMessage(
     var d = Delivery.to(userId, mailboxId, batch.int64(m, 1) ?? Clock.unixMillis());
     d.uid = uid;
     d.flags = truncate<u16>(batch.int64(m, 2) ?? 0);
-    memOk(d.keywords.append(batch.text(m, 3) ?? ""))?;
-    memOk(indexMessage(normal.view(), mut d.meta))?;
+    d.keywords.append(batch.text(m, 3) ?? "")?;
+    indexMessage(normal.view(), mut d.meta)?;
     var targets = Vector<Delivery>.create();
-    memOk(targets.push(d))?;
+    targets.push(d)?;
     var done = Vector<Delivered>.create();
     match (await store.deliver(mut writer, targets, mut done)) {
         Ok() => {
@@ -750,25 +745,25 @@ async fn fetchS3(
     };
     var key = Vector<u8>.create();
     if (numericHead) {
-        memOk(key.extend(bytes))?;
-        memOk(path.push(0x2f))?;
-        memOk(uriEncode(s3.bucket.view().bytes(), mut path))?;
+        key.extend(bytes)?;
+        path.push(0x2f)?;
+        uriEncode(s3.bucket.view().bytes(), mut path)?;
     } else {
         let at = slash ?? 0;
-        memOk(key.extend(bytes[at + 1..]))?;
-        memOk(path.push(0x2f))?;
-        memOk(uriEncode(bytes[..at], mut path))?;
+        key.extend(bytes[at + 1..])?;
+        path.push(0x2f)?;
+        uriEncode(bytes[..at], mut path)?;
     }
-    memOk(path.push(0x2f))?;
-    memOk(uriEncode(key.view(), mut path))?;
+    path.push(0x2f)?;
+    uriEncode(key.view(), mut path)?;
     var stamp = Vector<u8>.create();
-    memOk(amzDate(Clock.unixMillis() / 1000, mut stamp))?;
+    amzDate(Clock.unixMillis() / 1000, mut stamp)?;
     var fields = Vector<u8>.create();
-    memOk(signS3(s3, StringView.fromUtf8(path.view())!, stamp.view(), mut fields))?;
+    signS3(s3, StringView.fromUtf8(path.view())!, stamp.view(), mut fields)?;
     var url = String.create();
-    memOk(url.append(if (s3.endpoint.secure) "https://" else "http://"))?;
-    memOk(url.append(s3.endpoint.authority.view()))?;
-    memOk(url.append(StringView.fromUtf8(path.view())!))?;
+    url.append(if (s3.endpoint.secure) "https://" else "http://")?;
+    url.append(s3.endpoint.authority.view())?;
+    url.append(StringView.fromUtf8(path.view())!)?;
     let limits = ClientLimits { timeoutMs: 120000, maxBody: MAX_IMPORT_SIZE };
     match (await httpRequestWith(tls, "GET", url.view(), "", fields.view(), "".bytes(), response, limits)) {
         Ok() => { return Ok(); }

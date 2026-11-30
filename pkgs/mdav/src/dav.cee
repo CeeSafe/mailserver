@@ -253,7 +253,7 @@ fn pimAnswer(e: PimError) -> Result<Response, AllocError> => match (e) {
     PimError.Exists => Response.text(405, "It exists already."),
     PimError.Precondition => Response.text(412, "The precondition failed."),
     PimError.Unavailable => Response.text(503, "The store is not available; try again later."),
-    PimError.OutOfMemory => Err(AllocError.OutOfMemory),
+    PimError.OutOfMemory(_) => Err(AllocError.OutOfMemory),
     _ => Response.text(400, "Not accepted."),
 };
 

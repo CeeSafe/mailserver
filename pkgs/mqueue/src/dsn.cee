@@ -95,7 +95,8 @@ fn buildBounce(
     appendClean(out, sender)?;
     let delayed = retryUntil.length > 0;
     out.extend(
-        if (delayed) ">\r\nSubject: Delayed Mail (still being retried)\r\nDate: ".bytes() else ">\r\nSubject: Undelivered Mail Returned to Sender\r\nDate: ".bytes(),
+        if (delayed) ">\r\nSubject: Delayed Mail (still being retried)\r\nDate: ".bytes()
+            else ">\r\nSubject: Undelivered Mail Returned to Sender\r\nDate: ".bytes(),
     )?;
     out.extend(date)?;
     out.extend("\r\nMessage-ID: ".bytes())?;

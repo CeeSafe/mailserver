@@ -37,7 +37,7 @@ directly, and the 0.16.1 entry comes from its release notes.
 | 3.7 generics over `void` | **Fixed:** `Ok(v)` binds a unit payload, so `conv(act())` runs | 0.18.0 |
 | 3.8 `let _ = …` | **Fixed** | 0.16.0 |
 | 3.9 moving captures (`async move`) | **Fixed:** an `async move` child or timeout body moves its captures; the relay's stream handoff is gone | 0.18.0 |
-| 3.10 regions and methods | **Mostly fixed:** method region parameters (not in interfaces) and results tied to the struct's region (0.18.0). Open: a `var` view (N0246), left for its own ADR | 0.18.0 |
+| 3.10 regions and methods | **Fixed:** method region parameters (not in interfaces) and results tied to the struct's region (0.18.0); a `var` view (N0246) compiles under 0.95.31 | 0.18.0, ≤ 0.95.31 |
 | 3.11 literals and constants | **Fixed:** `.length` of a const array (0.16.0); raw `"""` literals and `const` in structs and impls (0.18.0). mstore's SQL generator is gone | 0.18.0 |
 | 3.12 optional field as optional borrow | **Fixed:** `f(r.cfg)`, `asBorrow()`, `asBorrowMut()` | 0.18.0 |
 | 3.13 `for` over `split` | **Fixed:** `for` takes any value with `next(borrow mut this) -> T?` | 0.18.0 |
@@ -54,6 +54,28 @@ The workarounds these entries cost were removed from the mail server with 0.18.0
 struct (§3.3), the enum `match` predicates (§3.5), sieve's void-only `stored` adapter (§3.7), the listener tests
 that forced drop glue (§1.2), and mstore's SQL generator (§3.11) are gone. The relay's `tryTls` flag stays: it is
 the opportunistic retry in the clear, not a §3.12 workaround.
+
+### Re-checked with 0.95.31 (2026-11-30)
+
+A second pass removed what 0.18.0's cleanup had missed, and code shaped by gaps that closed later:
+- **`?` converts errors.** The packages wrapped every allocating call in a local adapter that turned an
+  `AllocError` into their own error (`mem`, `grown`, `oom`, `memOk`, `alloc`, `grew`, `oomXml`, …), about 1,200 calls.
+  Their error enums now mark the variant `@from OutOfMemory(AllocError)` (`EasFail.Memory` in meas), so `?` converts
+  directly. mstore's `filed` became `@from File(FileError)`, and mimap's `io` and `parsed` became `@from` variants of
+  `Problem`.
+- **Kept on purpose:**
+  - `StoreError.Db` has no `@from`. A `?` on a `PgError` must not bypass `dbError`, which maps unique and
+    foreign-key violations to `Exists` and `NotFound`.
+  - mimap's `ParseError` stays payload-free, with its `grew` adapter, because the code and tests compare it with `==`
+    (N0207 refuses `==` on an enum with payloads).
+  - Adapters that map differently from `@from` stay: `bound`, `pg`, `storeErr`, `stored`, `wireResult`, `keyResult`,
+    `added`, mimap's `mem` (two steps) and mauth's `grown` (into pkey's `KeyError`, another package's enum).
+- Smaller items:
+  - `textOr` became `??`;
+  - `PSL_COUNT` and `SIGNED_COUNT` became `.length`;
+  - `let ignored` became `let _`;
+  - the `??` and `return match` code that the d58ec91 hotfix had reverted is back (the 0.95.28 socket fault it
+    blamed did not reproduce).
 
 ---
 
@@ -418,8 +440,5 @@ f(borrow relay.tlsConfig);   // N0205: expected 'borrow tls.TlsConfig?', found '
 
 ## Suggested order
 
-Everything above is fixed in 0.18.0 except two items:
-
-1. **Re-pointable `var` views (§3.10, N0246):** they need their own ADR, because assigning to a reference writes
-   through it today.
-2. **§2.3, `Console.write` on text that is not UTF-8:** a documentation fix, not re-tested.
+Everything above is fixed in 0.18.0, except §3.10's `var` views, which compile under 0.95.31. One item is left:
+§2.3, `Console.write` on text that is not UTF-8, a documentation fix that has not been re-tested.

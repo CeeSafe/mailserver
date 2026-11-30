@@ -34,9 +34,9 @@ fn eventTime(lines: borrow ContentLines, line: usize) -> i64? {
 
 fn compactTime(seconds: i64, into: borrow mut String) -> Result<void, EasFail> {
     var bytes = Vector<u8>.create();
-    mem(appendCalTime(mut bytes, seconds, false))?;
+    appendCalTime(mut bytes, seconds, false)?;
     into.clear();
-    return mem(into.append(StringView.fromUtf8(bytes.view()) ?? ""));
+    return Ok(into.append(StringView.fromUtf8(bytes.view()) ?? "")?);
 }
 
 fn writeTime(w: borrow mut WbxmlWriter, page: u8, name: StringView, seconds: i64) -> Result<void, EasFail> {
@@ -73,7 +73,7 @@ fn writeText(
     match (line) {
         Some(l) => {
             var v = Vector<u8>.create();
-            mem(lines.textValue(l, mut v))?;
+            lines.textValue(l, mut v)?;
             if (v.length > 0) {
                 w.elementBytes(page, name, v.view());
             }
@@ -243,7 +243,7 @@ fn writeRecurrence(
 fn writeEvent(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions, version: i32) -> Result<void, EasFail> {
     let lines = match (ContentLines.parse(data)) {
         Ok(l) => l,
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     };
     let range = match (masterEvent(lines)) {
         Some(r) => r,
@@ -271,7 +271,7 @@ fn writeEvent(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions, ver
         null => {}
     }
     var blob = Vector<u8>.create();
-    mem(zoneBlob(z, mut blob))?;
+    zoneBlob(z, mut blob)?;
     w.elementBytes(PAGE_CALENDAR, "TimeZone", blob.view());
     let start = match (startLine) {
         Some(l) => eventTime(lines, l) ?? 0,
@@ -293,7 +293,7 @@ fn writeEvent(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions, ver
         match (lines.property(from, to, 2, "DESCRIPTION")) {
             Some(l) => {
                 var v = Vector<u8>.create();
-                mem(lines.textValue(l, mut v))?;
+                lines.textValue(l, mut v)?;
                 let cut = cutAt(v.view(), opts.truncation);
                 w.start(PAGE_BASE, "Body");
                 w.element(PAGE_BASE, "Type", "1");
@@ -335,7 +335,7 @@ fn writeEvent(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions, ver
     var categories = Vector<u8>.create();
     match (lines.property(from, to, 2, "CATEGORIES")) {
         Some(l) => {
-            mem(lines.textValue(l, mut categories))?;
+            lines.textValue(l, mut categories)?;
         }
         null => {}
     }
@@ -371,7 +371,7 @@ fn writeEvent(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions, ver
     var i = from;
     while (i < to) {
         if (lines.depth(i) == 2 && lines.nameIs(i, "ATTENDEE")) {
-            mem(attendees.push(i))?;
+            attendees.push(i)?;
         }
         i += 1;
     }
@@ -397,7 +397,7 @@ fn writeEvent(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions, ver
             var cn = Vector<u8>.create();
             match (lines.param(a, "CN", mut cn)) {
                 Ok(true) => {}
-                _ => { mem(cn.extend(mailtoOf(lines.rawValue(a))))?; }
+                _ => { cn.extend(mailtoOf(lines.rawValue(a)))?; }
             }
             w.elementBytes(PAGE_CALENDAR, "Name", cn.view());
             if (version >= 120) {
@@ -434,7 +434,7 @@ fn writeEvent(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions, ver
                     Some(t) => {
                         let utc = if (t.utc || t.date) t.seconds else zoneToUtc(exZone, t.seconds);
                         // An all-day series' instance starts at its date's midnight; a timed one at the series' time.
-                        mem(exdates.push(if (t.date && !allDay) utc + (start % 86400) else utc))?;
+                        exdates.push(if (t.date && !allDay) utc + (start % 86400) else utc)?;
                     }
                     null => {}
                 }
@@ -524,24 +524,24 @@ fn easTime(text: StringView) -> i64? {
 }
 
 fn line(into: borrow mut Vector<u8>, nameAndParams: StringView, value: Slice<u8>) -> Result<void, EasFail> =>
-    mem(appendLine(into, nameAndParams, value));
+    Ok(appendLine(into, nameAndParams, value)?);
 
 fn textLine(into: borrow mut Vector<u8>, name: StringView, value: StringView) -> Result<void, EasFail> {
     if (value.length == 0) {
         return Ok();
     }
     var escaped = Vector<u8>.create();
-    mem(escapeText(value.bytes(), mut escaped))?;
+    escapeText(value.bytes(), mut escaped)?;
     return line(into, name, escaped.view());
 }
 
 fn timeLine(into: borrow mut Vector<u8>, name: StringView, seconds: i64, date: bool) -> Result<void, EasFail> {
     var v = Vector<u8>.create();
-    mem(appendCalTime(mut v, seconds, date))?;
+    appendCalTime(mut v, seconds, date)?;
     var n = String.create();
-    mem(n.append(name))?;
+    n.append(name)?;
     if (date) {
-        mem(n.append(";VALUE=DATE"))?;
+        n.append(";VALUE=DATE")?;
     }
     return line(into, n.view(), v.view());
 }
@@ -559,20 +559,20 @@ fn dayList(mask: i64, ordinal: i64, into: borrow mut Vector<u8>) -> Result<void,
     for (d in 0..7) {
         if ((truncate<u64>(mask) & (1u64 << truncate<u32>(d))) != 0) {
             if (!first) {
-                mem(into.push(0x2c))?;
+                into.push(0x2c)?;
             }
             first = false;
             if (ordinal != 0) {
                 if (ordinal == 5) {
-                    mem(into.extend("-1".bytes()))?;
+                    into.extend("-1".bytes())?;
                 } else {
                     var n = String.create();
-                    mem(n.appendNumber(ordinal))?;
-                    mem(into.extend(n.view().bytes()))?;
+                    n.appendNumber(ordinal)?;
+                    into.extend(n.view().bytes())?;
                 }
             }
             let codes = DAY_CODES.bytes();
-            mem(into.extend(codes[(d * 2)..(d * 2 + 2)]))?;
+            into.extend(codes[(d * 2)..(d * 2 + 2)])?;
         }
     }
     return Ok();
@@ -584,55 +584,55 @@ fn ruleFromEas(doc: borrow XmlDocument, rec: usize, into: borrow mut Vector<u8>)
     let dayMask = childNumber(doc, rec, NS_CALENDAR, "DayOfWeek", 0);
     let week = childNumber(doc, rec, NS_CALENDAR, "WeekOfMonth", 0);
     var rule = Vector<u8>.create();
-    mem(
-        rule.extend(
-            if (kind == 0) "FREQ=DAILY".bytes() else if (kind == 1) "FREQ=WEEKLY".bytes() else if (kind == 2 ||
-                kind == 3) "FREQ=MONTHLY".bytes() else "FREQ=YEARLY".bytes(),
-        ),
+    rule.extend(
+        if (kind == 0) "FREQ=DAILY".bytes()
+            else if (kind == 1) "FREQ=WEEKLY".bytes()
+            else if (kind == 2 || kind == 3) "FREQ=MONTHLY".bytes()
+            else "FREQ=YEARLY".bytes(),
     )?;
     if (interval > 1) {
         var n = String.create();
-        mem(n.append(";INTERVAL="))?;
-        mem(n.appendNumber(interval))?;
-        mem(rule.extend(n.view().bytes()))?;
+        n.append(";INTERVAL=")?;
+        n.appendNumber(interval)?;
+        rule.extend(n.view().bytes())?;
     }
     if ((kind == 0 || kind == 1) && dayMask != 0) {
-        mem(rule.extend(";BYDAY=".bytes()))?;
+        rule.extend(";BYDAY=".bytes())?;
         dayList(dayMask, 0, mut rule)?;
     }
     if (kind == 2 || kind == 5) {
         let day = childNumber(doc, rec, NS_CALENDAR, "DayOfMonth", 0);
         if (day > 0) {
             var n = String.create();
-            mem(n.append(";BYMONTHDAY="))?;
-            mem(n.appendNumber(day))?;
-            mem(rule.extend(n.view().bytes()))?;
+            n.append(";BYMONTHDAY=")?;
+            n.appendNumber(day)?;
+            rule.extend(n.view().bytes())?;
         }
     }
     if ((kind == 3 || kind == 6) && dayMask != 0) {
-        mem(rule.extend(";BYDAY=".bytes()))?;
+        rule.extend(";BYDAY=".bytes())?;
         dayList(dayMask, week, mut rule)?;
     }
     if (kind == 5 || kind == 6) {
         let month = childNumber(doc, rec, NS_CALENDAR, "MonthOfYear", 0);
         if (month > 0) {
             var n = String.create();
-            mem(n.append(";BYMONTH="))?;
-            mem(n.appendNumber(month))?;
-            mem(rule.extend(n.view().bytes()))?;
+            n.append(";BYMONTH=")?;
+            n.appendNumber(month)?;
+            rule.extend(n.view().bytes())?;
         }
     }
     let occurrences = childNumber(doc, rec, NS_CALENDAR, "Occurrences", 0);
     if (occurrences > 0) {
         var n = String.create();
-        mem(n.append(";COUNT="))?;
-        mem(n.appendNumber(occurrences))?;
-        mem(rule.extend(n.view().bytes()))?;
+        n.append(";COUNT=")?;
+        n.appendNumber(occurrences)?;
+        rule.extend(n.view().bytes())?;
     }
     match (easTime(childValue(doc, rec, NS_CALENDAR, "Until"))) {
         Some(t) => {
-            mem(rule.extend(";UNTIL=".bytes()))?;
-            mem(appendCalTime(mut rule, t, false))?;
+            rule.extend(";UNTIL=".bytes())?;
+            appendCalTime(mut rule, t, false)?;
         }
         null => {}
     }
@@ -651,11 +651,7 @@ fn eventFromEas(
     let allDay = childValue(doc, data, NS_CALENDAR, "AllDayEvent") == "1";
     let start = easTime(childValue(doc, data, NS_CALENDAR, "StartTime")) ?? (Clock.unixMillis() / 1000);
     let end = easTime(childValue(doc, data, NS_CALENDAR, "EndTime")) ?? (start + 3600);
-    mem(
-        into.extend(
-            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//mailserver//ActiveSync//EN\r\nBEGIN:VEVENT\r\n".bytes(),
-        ),
-    )?;
+    into.extend("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//mailserver//ActiveSync//EN\r\nBEGIN:VEVENT\r\n".bytes())?;
     textLine(into, "UID", uid)?;
     timeLine(into, "DTSTAMP", Clock.unixMillis() / 1000, false)?;
     if (allDay) {
@@ -678,28 +674,28 @@ fn eventFromEas(
     textLine(into, "DESCRIPTION", bodyText(doc, data))?;
     let busy = childValue(doc, data, NS_CALENDAR, "BusyStatus");
     if (busy == "0") {
-        mem(into.extend("TRANSP:TRANSPARENT\r\n".bytes()))?;
+        into.extend("TRANSP:TRANSPARENT\r\n".bytes())?;
     } else if (busy == "1") {
-        mem(into.extend("X-MICROSOFT-CDO-BUSYSTATUS:TENTATIVE\r\n".bytes()))?;
+        into.extend("X-MICROSOFT-CDO-BUSYSTATUS:TENTATIVE\r\n".bytes())?;
     } else if (busy == "3") {
-        mem(into.extend("X-MICROSOFT-CDO-BUSYSTATUS:OOF\r\n".bytes()))?;
+        into.extend("X-MICROSOFT-CDO-BUSYSTATUS:OOF\r\n".bytes())?;
     }
     let sensitivity = childValue(doc, data, NS_CALENDAR, "Sensitivity");
     if (sensitivity == "2") {
-        mem(into.extend("CLASS:PRIVATE\r\n".bytes()))?;
+        into.extend("CLASS:PRIVATE\r\n".bytes())?;
     } else if (sensitivity == "3") {
-        mem(into.extend("CLASS:CONFIDENTIAL\r\n".bytes()))?;
+        into.extend("CLASS:CONFIDENTIAL\r\n".bytes())?;
     }
     match (doc.child(data, NS_CALENDAR, "Categories")) {
         Some(cats) => {
             var list = Vector<usize>.create();
-            mem(doc.children(cats, mut list))?;
+            doc.children(cats, mut list)?;
             var joined = Vector<u8>.create();
             for (c in list.view()) {
                 if (joined.length > 0) {
-                    mem(joined.push(0x2c))?;
+                    joined.push(0x2c)?;
                 }
-                mem(escapeText(doc.trimmed(c).bytes(), mut joined))?;
+                escapeText(doc.trimmed(c).bytes(), mut joined)?;
             }
             if (joined.length > 0) {
                 line(into, "CATEGORIES", joined.view())?;
@@ -710,55 +706,51 @@ fn eventFromEas(
     let organizer = childValue(doc, data, NS_CALENDAR, "OrganizerEmail");
     if (organizer.length > 0) {
         var value = Vector<u8>.create();
-        mem(value.extend("mailto:".bytes()))?;
-        mem(value.extend(organizer.bytes()))?;
+        value.extend("mailto:".bytes())?;
+        value.extend(organizer.bytes())?;
         var name = String.create();
-        mem(name.append("ORGANIZER"))?;
+        name.append("ORGANIZER")?;
         let cn = childValue(doc, data, NS_CALENDAR, "OrganizerName");
         if (cn.length > 0 && cn.indexOf("\"") == null) {
-            mem(name.append(";CN=\""))?;
-            mem(name.append(cn))?;
-            mem(name.append("\""))?;
+            name.append(";CN=\"")?;
+            name.append(cn)?;
+            name.append("\"")?;
         }
         line(into, name.view(), value.view())?;
     }
     match (doc.child(data, NS_CALENDAR, "Attendees")) {
         Some(atts) => {
             var list = Vector<usize>.create();
-            mem(doc.children(atts, mut list))?;
+            doc.children(atts, mut list)?;
             for (a in list.view()) {
                 let email = childValue(doc, a, NS_CALENDAR, "Email");
                 if (email.length == 0) {
                     continue;
                 }
                 var name = String.create();
-                mem(name.append("ATTENDEE"))?;
+                name.append("ATTENDEE")?;
                 let cn = childValue(doc, a, NS_CALENDAR, "Name");
                 if (cn.length > 0 && cn.indexOf("\"") == null) {
-                    mem(name.append(";CN=\""))?;
-                    mem(name.append(cn))?;
-                    mem(name.append("\""))?;
+                    name.append(";CN=\"")?;
+                    name.append(cn)?;
+                    name.append("\"")?;
                 }
                 let kind = childValue(doc, a, NS_CALENDAR, "AttendeeType");
-                mem(
-                    name.append(
-                        if (kind ==
-                            "2") ";ROLE=OPT-PARTICIPANT" else if (kind ==
-                            "3") ";CUTYPE=RESOURCE" else ";ROLE=REQ-PARTICIPANT",
-                    ),
+                name.append(
+                    if (kind == "2") ";ROLE=OPT-PARTICIPANT"
+                        else if (kind == "3") ";CUTYPE=RESOURCE"
+                        else ";ROLE=REQ-PARTICIPANT",
                 )?;
                 let status = childValue(doc, a, NS_CALENDAR, "AttendeeStatus");
-                mem(
-                    name.append(
-                        if (status ==
-                            "3") ";PARTSTAT=ACCEPTED" else if (status ==
-                            "2") ";PARTSTAT=TENTATIVE" else if (status ==
-                            "4") ";PARTSTAT=DECLINED" else ";PARTSTAT=NEEDS-ACTION",
-                    ),
+                name.append(
+                    if (status == "3") ";PARTSTAT=ACCEPTED"
+                        else if (status == "2") ";PARTSTAT=TENTATIVE"
+                        else if (status == "4") ";PARTSTAT=DECLINED"
+                        else ";PARTSTAT=NEEDS-ACTION",
                 )?;
                 var value = Vector<u8>.create();
-                mem(value.extend("mailto:".bytes()))?;
-                mem(value.extend(email.bytes()))?;
+                value.extend("mailto:".bytes())?;
+                value.extend(email.bytes())?;
                 line(into, name.view(), value.view())?;
             }
         }
@@ -771,7 +763,7 @@ fn eventFromEas(
     match (doc.child(data, NS_CALENDAR, "Exceptions")) {
         Some(exs) => {
             var list = Vector<usize>.create();
-            mem(doc.children(exs, mut list))?;
+            doc.children(exs, mut list)?;
             for (x in list.view()) {
                 if (childValue(doc, x, NS_CALENDAR, "Deleted") != "1") {
                     continue;
@@ -796,13 +788,13 @@ fn eventFromEas(
     match (reminder.parseInt<i64>()) {
         Some(minutes) => {
             var trigger = String.create();
-            mem(trigger.append("BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Reminder\r\nTRIGGER:-PT"))?;
-            mem(trigger.appendNumber(if (minutes < 0) 0 else minutes))?;
-            mem(trigger.append("M\r\nEND:VALARM\r\n"))?;
-            mem(into.extend(trigger.view().bytes()))?;
+            trigger.append("BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Reminder\r\nTRIGGER:-PT")?;
+            trigger.appendNumber(if (minutes < 0) 0 else minutes)?;
+            trigger.append("M\r\nEND:VALARM\r\n")?;
+            into.extend(trigger.view().bytes())?;
         }
         null => {}
     }
-    mem(into.extend("END:VEVENT\r\nEND:VCALENDAR\r\n".bytes()))?;
+    into.extend("END:VEVENT\r\nEND:VCALENDAR\r\n".bytes())?;
     return Ok();
 }

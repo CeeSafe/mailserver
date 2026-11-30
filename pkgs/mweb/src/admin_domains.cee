@@ -313,7 +313,7 @@ async fn regenerateDkim(
     var selector = String.create();
     selector.append(if (found && rows.rowCount() == 1) rows.text(0, 0) ?? "mail" else "mail")?;
     var dns = Vector<u8>.create();
-    if (!(await newDkimKey(ctx, name.view(), selector.view(), mut dns))?) {
+    if (!await newDkimKey(ctx, name.view(), selector.view(), mut dns)?) {
         return Response.error(500, "The key could not be made.");
     }
     await audit(
@@ -568,12 +568,12 @@ async fn createMailUser(
     let mail = ctx.mail.get();
     let hash = match (await msmtp.hashPassword(mail.login, password)) {
         Some(h) => h,
-        null => { return Err(StoreError.OutOfMemory); }
+        null => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     var lowered = String.create();
     match (lowerInto(email.trim(), mut lowered)) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     return await mail.store.createUser(lowered.view(), hash.view(), quota);
 }

@@ -51,7 +51,7 @@ async fn sync(
     let built: Result<void, AllocError> = await catchUp(ctx, s, allowExpunge, mut out);
     match (built) {
         Ok() => {}
-        Err(_) => { return Err(WireError.OutOfMemory); }
+        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     return wire.send(out.view());
 }
@@ -313,7 +313,7 @@ async fn sendRange(
                 Ok(f) => {
                     match (plain.push(f)) {
                         Ok() => {}
-                        Err(_) => { return Err(WireError.OutOfMemory); }
+                        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
                     }
                 }
                 Err(_) => {}
@@ -326,7 +326,7 @@ async fn sendRange(
     if (chunk.length < STREAM_CHUNK) {
         match (chunk.resize(STREAM_CHUNK, 0)) {
             Ok() => {}
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         }
     }
     var at = from;
@@ -459,10 +459,10 @@ async fn fetchCommand(
     byUid: bool,
 ) -> Result<u8, Problem> {
     var set = SequenceSet.create();
-    parsed(r.sequenceSet(mut set))?;
+    r.sequenceSet(mut set)?;
     var request = FetchRequest.create();
-    parsed(r.fetchAttributes(mut request))?;
-    parsed(r.finish())?;
+    r.fetchAttributes(mut request)?;
+    r.finish()?;
     let done = if (byUid) "UID FETCH completed" else "FETCH completed";
     var uids = UidSet.create();
     if (!mem(selectUids(s, set, byUid, mut uids))?) {
@@ -742,9 +742,9 @@ async fn fetchCommand(
                     mem(out.push(0x7b))?;
                     mem(writeNumber(mut out, to - from))?;
                     mem(out.extend("}\r\n".bytes()))?;
-                    io(wire.send(out.view()))?;
+                    wire.send(out.view())?;
                     out.clear();
-                    io(await sendRange(wire, f, path.view(), mut plain, mut chunk, from, to - from))?;
+                    await sendRange(wire, f, path.view(), mut plain, mut chunk, from, to - from)?;
                 }
             }
         }
@@ -753,9 +753,9 @@ async fn fetchCommand(
             mem(writeStoredFlags(mut out, flags, keywords.bytes()))?;
         }
         mem(out.extend(")\r\n".bytes()))?;
-        io(wire.send(out.view()))?;
+        wire.send(out.view())?;
         if (out.length >= FLUSH_AT) {
-            io(await wire.flush())?;
+            await wire.flush()?;
         }
     }
     if (failed) {
@@ -774,11 +774,11 @@ async fn storeCommand(
     byUid: bool,
 ) -> Result<u8, Problem> {
     var set = SequenceSet.create();
-    parsed(r.sequenceSet(mut set))?;
-    let action = parsed(r.storeAction())?;
+    r.sequenceSet(mut set)?;
+    let action = r.storeAction()?;
     var flags = Vector<Flag>.create();
-    parsed(r.storeFlags(mut flags))?;
-    parsed(r.finish())?;
+    r.storeFlags(mut flags)?;
+    r.finish()?;
     if (s.readOnly) {
         return tagged(s, "NO", "[READ-ONLY] The mailbox is read-only");
     }
@@ -851,7 +851,7 @@ async fn storeCommand(
             null => {}
         }
     }
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     return tagged(s, "OK", done);
 }
 
@@ -866,9 +866,9 @@ async fn copy(
     moving: bool,
 ) -> Result<u8, Problem> {
     var set = SequenceSet.create();
-    parsed(r.sequenceSet(mut set))?;
-    let m = parsed(r.mailbox())?;
-    parsed(r.finish())?;
+    r.sequenceSet(mut set)?;
+    let m = r.mailbox()?;
+    r.finish()?;
     if (moving && s.readOnly) {
         return tagged(s, "NO", "[READ-ONLY] The mailbox is read-only");
     }
@@ -917,7 +917,7 @@ async fn copy(
         s.snapshot.markGone(checkedTruncate<u32>(u) ?? 0);
     }
     mem(announceGone(s, mut out))?;
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     return tagged(s, "OK", done);
 }
 
@@ -953,11 +953,11 @@ async fn expunge(
     var uids = UidSet.create();
     if (byUid) {
         var set = SequenceSet.create();
-        parsed(r.sequenceSet(mut set))?;
-        parsed(r.finish())?;
+        r.sequenceSet(mut set)?;
+        r.finish()?;
         mem(selectUids(s, set, true, mut uids))?;
     } else {
-        parsed(r.finish())?;
+        r.finish()?;
     }
     if (s.readOnly) {
         return tagged(s, "NO", "[READ-ONLY] The mailbox is read-only");
@@ -979,7 +979,7 @@ async fn expunge(
     }
     var out = Vector<u8>.create();
     mem(announceGone(s, mut out))?;
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     return tagged(s, "OK", if (byUid) "UID EXPUNGE completed" else "EXPUNGE completed");
 }
 
@@ -990,7 +990,7 @@ async fn close(
     r: borrow mut CommandReader,
     expunging: bool,
 ) -> Result<u8, Problem> {
-    parsed(r.finish())?;
+    r.finish()?;
     if (expunging && !s.readOnly) {
         var gone = Vector<i64>.create();
         match (await ctx.store.expunge(s.userId, s.mailboxId, mut gone)) {
@@ -1013,16 +1013,16 @@ async fn idle(
     s: borrow mut Session,
     r: borrow mut CommandReader,
 ) -> Result<u8, Problem> {
-    parsed(r.finish())?;
-    io(wire.send("+ idling\r\n".bytes()))?;
+    r.finish()?;
+    wire.send("+ idling\r\n".bytes())?;
     let started = Clock.unixMillis();
     var line = Vector<u8>.create();
     loop {
         if (s.state == SELECTED) {
-            io(await sync(ctx, wire, s, true))?;
+            await sync(ctx, wire, s, true)?;
         }
         // Everything out before waiting, so a raise never stops the read in the middle of a write.
-        io(await wire.flush())?;
+        await wire.flush()?;
         let woke = match (borrow s.watch) {
             Some(w) => await waitIdle(wire, mut line, w),
             null => await readIdle(wire, mut line),

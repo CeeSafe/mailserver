@@ -263,7 +263,9 @@ struct LoginCache {
             Ok() => {}
             Err(_) => { return Err(AllocError.OutOfMemory); }
         }
-        return Ok(LoginCache { salt: salt, entries: AsyncMutex<Vector<CachedLogin>>.create(Vector<CachedLogin>.create())? });
+        return Ok(
+            LoginCache { salt: salt, entries: AsyncMutex<Vector<CachedLogin>>.create(Vector<CachedLogin>.create())? },
+        );
     }
 
     fn digestOf(borrow this, user: Slice<u8>, password: Slice<u8>) -> [u8; 32]? {

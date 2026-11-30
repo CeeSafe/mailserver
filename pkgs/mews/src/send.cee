@@ -203,7 +203,8 @@ fn composed(
         null => {}
     }
     out.extend(
-        if (html) "Content-Type: text/html; charset=utf-8\r\n".bytes() else "Content-Type: text/plain; charset=utf-8\r\n".bytes(),
+        if (html) "Content-Type: text/html; charset=utf-8\r\n".bytes()
+            else "Content-Type: text/plain; charset=utf-8\r\n".bytes(),
     )?;
     out.extend("Content-Transfer-Encoding: base64\r\n\r\n".bytes())?;
     var encoded = Vector<u8>.create();
@@ -236,7 +237,7 @@ fn encodedWord(text: StringView, out: borrow mut Vector<u8>) -> Result<void, All
 
 fn stored(r: Result<void, StoreError>) -> Result<void, EwsError> => match (r) {
     Ok() => Ok(),
-    Err(StoreError.OutOfMemory) => Err(EwsError.OutOfMemory),
+    Err(StoreError.OutOfMemory(e)) => Err(EwsError.OutOfMemory(e)),
     Err(_) => Err(EwsError.Unavailable),
 };
 
@@ -248,9 +249,9 @@ async fn createItem(
     w: borrow mut XmlWriter,
 ) -> Result<void, EwsError> {
     var disposition = String.create();
-    mem(attributeOf(doc, op, "MessageDisposition", mut disposition))?;
+    attributeOf(doc, op, "MessageDisposition", mut disposition)?;
     if (disposition.length == 0) {
-        mem(disposition.append("SendAndSaveCopy"))?;
+        disposition.append("SendAndSaveCopy")?;
     }
     let send = disposition.view() == "SendOnly" || disposition.view() == "SendAndSaveCopy";
     let save = disposition.view() == "SaveOnly" || disposition.view() == "SendAndSaveCopy";
@@ -284,12 +285,12 @@ async fn createItem(
                 }
             }
         }
-        null => { mem(composed(doc, message, account.email.view(), mut raw))?; }
+        null => { composed(doc, message, account.email.view(), mut raw)?; }
     }
     var recipients = Vector<String>.create();
     var content = Vector<u8>.create();
-    mem(prepare(raw.view(), mut content, mut recipients))?;
-    mem(xmlRecipients(doc, message, mut recipients))?;
+    prepare(raw.view(), mut content, mut recipients)?;
+    xmlRecipients(doc, message, mut recipients)?;
     // The folder the copy goes to.
     var folderId: i64 = 0;
     if (save) {
@@ -328,7 +329,7 @@ async fn createItem(
     }
     // Recipients: local users get it in their INBOX (one copy each), the rest go to the queue.
     var meta = Vector<u8>.create();
-    mem(indexOf(content.view(), mut meta))?;
+    indexOf(content.view(), mut meta)?;
     let now = Clock.unixMillis();
     var targets = Vector<Delivery>.create();
     var outbound = Outbound.create();
@@ -344,19 +345,19 @@ async fn createItem(
                 if (contains(users, to.userId)) {
                     continue;
                 }
-                mem(users.push(to.userId))?;
+                users.push(to.userId)?;
                 var d = Delivery.to(to.userId, to.inboxId, now);
-                mem(d.meta.extend(meta.view()))?;
-                mem(targets.push(d))?;
+                d.meta.extend(meta.view())?;
+                targets.push(d)?;
             } else if (to.isRemote() || to.isNotLocal()) {
                 var copy = String.create();
-                mem(copy.append(if (to.isRemote()) to.address.view() else r.view()))?;
-                mem(outbound.recipients.push(copy))?;
+                copy.append(if (to.isRemote()) to.address.view() else r.view())?;
+                outbound.recipients.push(copy)?;
             } else {
                 beginEnvelope(w, "CreateItem");
                 var text = String.create();
-                mem(text.append("No such recipient: "))?;
-                mem(text.append(r.view()))?;
+                text.append("No such recipient: ")?;
+                text.append(r.view())?;
                 failure(w, "CreateItem", "ErrorInvalidRecipients", text.view());
                 endEnvelope(w);
                 return Ok();
@@ -366,8 +367,8 @@ async fn createItem(
     if (folderId > 0) {
         var d = Delivery.to(account.userId, folderId, now);
         d.flags = if (send) FLAG_SEEN else FLAG_SEEN | FLAG_DRAFT;
-        mem(d.meta.extend(meta.view()))?;
-        mem(targets.push(d))?;
+        d.meta.extend(meta.view())?;
+        targets.push(d)?;
     }
     if (targets.length == 0 && outbound.recipients.length == 0) {
         beginEnvelope(w, "CreateItem");
@@ -377,7 +378,7 @@ async fn createItem(
         endEnvelope(w);
         return Ok();
     }
-    mem(outbound.sender.append(account.email.view()))?;
+    outbound.sender.append(account.email.view())?;
     outbound.userId = account.userId;
     let blobs = mail.store.blobs();
     let bytes = content.view();
@@ -401,9 +402,9 @@ async fn createItem(
     if (folderId > 0 && done.length == targets.length && done.length > 0) {
         let uid = done[done.length - 1].uid;
         var id = String.create();
-        mem(itemId(folderId, uid, mut id))?;
+        itemId(folderId, uid, mut id)?;
         var key = String.create();
-        mem(messageChangeKey(targets[targets.length - 1].flags, "", mut key))?;
+        messageChangeKey(targets[targets.length - 1].flags, "", mut key)?;
         w.start("m:Items");
         w.start("t:Message");
         w.start("t:ItemId");

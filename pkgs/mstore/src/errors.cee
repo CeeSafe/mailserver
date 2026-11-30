@@ -11,14 +11,14 @@ public enum StoreError {
     /// mapped to `Exists` and `NotFound`).
     Db(PgError),
     /// A blob file could not be written or read.
-    File(FileError),
+    @from File(FileError),
     /// The user, mailbox or message does not exist, or belongs to someone else.
     NotFound,
     /// A unique name is taken: a domain, address or mailbox name.
     Exists,
     /// An argument is malformed, such as a mailbox name or a blob hash of the wrong length.
     Invalid,
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
 
 /// Words for `StoreError`s.
@@ -30,22 +30,8 @@ public struct StoreErrors {
             StoreError.NotFound => { return "not found"; }
             StoreError.Exists => { return "already exists"; }
             StoreError.Invalid => { return "invalid argument"; }
-            StoreError.OutOfMemory => { return "out of memory"; }
+            StoreError.OutOfMemory(_) => { return "out of memory"; }
         }
-    }
-}
-
-fn grown(outcome: Result<void, AllocError>) -> Result<void, StoreError> {
-    match (outcome) {
-        Ok() => { return Ok(); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
-    }
-}
-
-fn filed(outcome: Result<void, FileError>) -> Result<void, StoreError> {
-    match (outcome) {
-        Ok() => { return Ok(); }
-        Err(e) => { return Err(StoreError.File(e)); }
     }
 }
 
@@ -62,15 +48,8 @@ fn dbError(e: PgError, connection: borrow PgConnection) -> StoreError {
             }
             return StoreError.Db(e);
         }
-        PgError.OutOfMemory => { return StoreError.OutOfMemory; }
+        PgError.OutOfMemory => { return StoreError.OutOfMemory(AllocError.OutOfMemory); }
         _ => { return StoreError.Db(e); }
-    }
-}
-
-fn plain(outcome: Result<void, PgError>) -> Result<void, StoreError> {
-    match (outcome) {
-        Ok() => { return Ok(); }
-        Err(e) => { return Err(StoreError.Db(e)); }
     }
 }
 
@@ -111,6 +90,6 @@ async fn queryOn(
 fn bound(outcome: Result<void, PgError>) -> Result<void, StoreError> {
     match (outcome) {
         Ok() => { return Ok(); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
 }

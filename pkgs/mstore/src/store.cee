@@ -38,7 +38,7 @@ public struct MailStore {
         }
         let bus = match (NotifyBus.create()) {
             Ok(b) => b,
-            Err(_) => { return Err(StoreError.OutOfMemory); }
+            Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
         };
         return Ok(MailStore { pool: pool, files: blobStore, bus: bus });
     }
@@ -226,8 +226,8 @@ public struct MailStore {
             return Ok(false);
         }
         into.userId = orElse(rows.int64(0, 0), 0);
-        grown(into.email.append(rows.text(0, 1) ?? ""))?;
-        grown(into.passwordHash.append(rows.text(0, 2) ?? ""))?;
+        into.email.append(rows.text(0, 1) ?? "")?;
+        into.passwordHash.append(rows.text(0, 2) ?? "")?;
         into.active = orElse(rows.bool(0, 3), false);
         return Ok(true);
     }
@@ -264,12 +264,12 @@ public struct MailStore {
         }
         let kind = orElse(rows.int32(0, 0), 4);
         into.userId = orElse(rows.int64(0, 1), 0);
-        grown(into.address.append(rows.text(0, 2) ?? ""))?;
+        into.address.append(rows.text(0, 2) ?? "")?;
         into.inboxId = orElse(rows.int64(0, 3), 0);
         into.quota = orElse(rows.int64(0, 4), 0);
         into.used = orElse(rows.int64(0, 5), 0);
         match (rows.text(0, 6)) {
-            Some(script) => { grown(into.script.append(script))?; }
+            Some(script) => { into.script.append(script)?; }
             null => {}
         }
         if (kind == 4) {
@@ -326,12 +326,12 @@ public struct MailStore {
                 delayNotified: orElse(rows.bool(i, 7), false),
                 messageId: String.create(),
             };
-            grown(item.messageId.append(rows.text(i, 8) ?? ""))?;
+            item.messageId.append(rows.text(i, 8) ?? "")?;
             match (rows.bytea(i, 1, mut item.blob)) {
                 Ok(_) => {}
                 Err(e) => { return Err(StoreError.Db(e)); }
             }
-            grown(item.sender.append(rows.text(i, 3) ?? ""))?;
+            item.sender.append(rows.text(i, 3) ?? "")?;
             let list = (rows.text(i, 4) ?? "").bytes();
             var at: usize = 0;
             while (at < list.length) {
@@ -341,12 +341,12 @@ public struct MailStore {
                 }
                 if (end > at) {
                     var r = String.create();
-                    grown(r.append(StringView.fromUtf8(list[at..end])!))?;
-                    grown(item.recipients.push(r))?;
+                    r.append(StringView.fromUtf8(list[at..end])!)?;
+                    item.recipients.push(r)?;
                 }
                 at = end + 1;
             }
-            grown(into.push(item))?;
+            into.push(item)?;
         }
         return Ok();
     }
@@ -427,7 +427,7 @@ public struct MailStore {
         if (rows.rowCount() == 0) {
             return Ok(false);
         }
-        grown(reply.append(rows.text(0, 0) ?? ""))?;
+        reply.append(rows.text(0, 0) ?? "")?;
         return Ok(true);
     }
 
@@ -491,8 +491,8 @@ public struct MailStore {
         if (rows.rowCount() == 0) {
             return Ok(0);
         }
-        grown(id.append(rows.text(0, 0) ?? ""))?;
-        grown(policy.append(rows.text(0, 1) ?? ""))?;
+        id.append(rows.text(0, 0) ?? "")?;
+        policy.append(rows.text(0, 1) ?? "")?;
         return Ok(rows.int64(0, 2) ?? 0);
     }
 
@@ -532,7 +532,7 @@ public struct MailStore {
     ) -> Result<void, StoreError> {
         var lowered = Vector<u8>.create();
         for (c in domain.bytes()) {
-            grown(lowered.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c))?;
+            lowered.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c)?;
         }
         var params = PgParams.create();
         bound(params.text(StringView.fromUtf8(lowered.view())!))?;
@@ -572,7 +572,7 @@ public struct MailStore {
         if (rows.rowCount() == 0) {
             return Ok(false);
         }
-        grown(selectorOut.append(rows.text(0, 0) ?? ""))?;
+        selectorOut.append(rows.text(0, 0) ?? "")?;
         match (rows.bytea(0, 1, keyOut)) {
             Ok(_) => {}
             Err(e) => { return Err(StoreError.Db(e)); }
@@ -597,7 +597,7 @@ public struct MailStore {
         // ASCII lowercase, as the users table keeps addresses; UTF-8 stays valid.
         var lowered = Vector<u8>.create();
         for (c in login.bytes()) {
-            grown(lowered.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c))?;
+            lowered.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c)?;
         }
         let name = StringView.fromUtf8(lowered.view())!;
         var params = PgParams.create();
@@ -880,9 +880,9 @@ public struct MailStore {
             var list = Vector<u8>.create();
             for (i in 0..outbound.recipients.length) {
                 if (i > 0) {
-                    grown(list.push(0x0a))?;
+                    list.push(0x0a)?;
                 }
-                grown(list.extend(outbound.recipients[i].view().bytes()))?;
+                list.extend(outbound.recipients[i].view().bytes())?;
             }
             params.clear();
             bound(params.bytes(content.hash()))?;
@@ -1036,7 +1036,7 @@ public struct MailStore {
         await this.query(sqlExpunge(), params, mut rows)?;
         into.clear();
         for (r in 0..rows.rowCount()) {
-            grown(into.push(orElse(rows.int64(r, 0), 0)))?;
+            into.push(orElse(rows.int64(r, 0), 0))?;
         }
         if (into.length > 0) {
             await this.bus.raise(userId, mailboxId);
@@ -1074,8 +1074,8 @@ public struct MailStore {
         var rows = PgRows.create();
         await this.query(if (within) sqlRenumberMessages() else sqlCopyMessages(), params, mut rows)?;
         for (r in 0..rows.rowCount()) {
-            grown(into.source.push(orElse(rows.int64(r, 0), 0)))?;
-            grown(into.target.push(orElse(rows.int64(r, 1), 0)))?;
+            into.source.push(orElse(rows.int64(r, 0), 0))?;
+            into.target.push(orElse(rows.int64(r, 1), 0))?;
             into.uidValidity = orElse(rows.int64(r, 2), 0);
         }
         if (into.source.length > 0) {
@@ -1159,9 +1159,9 @@ async fn settleIn(
         var list = Vector<u8>.create();
         for (i in 0..remaining.length) {
             if (i > 0) {
-                grown(list.push(0x0a))?;
+                list.push(0x0a)?;
             }
-            grown(list.extend(remaining[i].view().bytes()))?;
+            list.extend(remaining[i].view().bytes())?;
         }
         bound(params.text(StringView.fromUtf8(list.view())!))?;
         bound(params.int64(delaySeconds))?;
@@ -1187,9 +1187,9 @@ async fn settleIn(
 fn lowerInto(text: StringView, out: borrow mut String) -> Result<void, StoreError> {
     var bytes = Vector<u8>.create();
     for (c in text.bytes()) {
-        grown(bytes.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c))?;
+        bytes.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c)?;
     }
-    return grown(out.append(StringView.fromUtf8(bytes.view())!));
+    return Ok(out.append(StringView.fromUtf8(bytes.view())!)?);
 }
 
 /// Adds a message of the stored blob `hash` to each target, in the caller's transaction.
@@ -1226,7 +1226,7 @@ async fn deliverBlob(
         if (rows.rowCount() == 0) {
             return Err(StoreError.NotFound);
         }
-        grown(into.push(Delivered { uid: orElse(rows.int64(0, 0), 0), modseq: orElse(rows.int64(0, 1), 0) }))?;
+        into.push(Delivered { uid: orElse(rows.int64(0, 0), 0), modseq: orElse(rows.int64(0, 1), 0) })?;
     }
     return Ok();
 }

@@ -306,7 +306,11 @@ public fn escapeText(text: Slice<u8>, into: borrow mut Vector<u8>) -> Result<voi
 }
 
 /// Appends `NAME;PARAMS:value` folded at 75 octets (RFC 5545 §3.1, without splitting UTF-8 sequences) and CRLF.
-public fn appendLine(into: borrow mut Vector<u8>, nameAndParams: StringView, value: Slice<u8>) -> Result<void, AllocError> {
+public fn appendLine(
+    into: borrow mut Vector<u8>,
+    nameAndParams: StringView,
+    value: Slice<u8>,
+) -> Result<void, AllocError> {
     var line = Vector<u8>.create();
     line.extend(nameAndParams.bytes())?;
     line.push(0x3a)?;
@@ -555,8 +559,8 @@ public fn objectFacts(data: Slice<u8>, facts: borrow mut ObjectFacts) -> Result<
     while (i < lines.count()) {
         if (lines.depth(i) == 2 && lines.nameIs(i, "BEGIN")) {
             let kind = lines.rawValue(i);
-            if (sameIgnoringCase(kind, "VEVENT".bytes()) || sameIgnoringCase(kind, "VTODO".bytes())
-                || sameIgnoringCase(kind, "VJOURNAL".bytes())) {
+            if (sameIgnoringCase(kind, "VEVENT".bytes()) || sameIgnoringCase(kind, "VTODO".bytes()) ||
+                sameIgnoringCase(kind, "VJOURNAL".bytes())) {
                 break;
             }
             i = lines.componentEnd(i);

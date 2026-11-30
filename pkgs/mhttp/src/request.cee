@@ -26,7 +26,7 @@ public enum HttpError {
     BadVersion,
     /// The connection failed mid-request.
     Wire(WireError),
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
 
 /// The status a reading error is answered with, or 0 when there is nothing to answer.
@@ -237,9 +237,9 @@ public struct Request {
         let q = t.indexOf("?") ?? t.length;
         let path = t[0..q];
         let query = if (q < t.length) t[q + 1..] else "";
-        oom(this.method.append(method))?;
-        oom(this.path.append(path))?;
-        return oom(this.query.append(query));
+        this.method.append(method)?;
+        this.path.append(path)?;
+        return Ok(this.query.append(query)?);
     }
 
     /// Parses one header field line `Name: value`. Folded lines (obsolete) and white space before the colon are
@@ -271,9 +271,9 @@ public struct Request {
             }
         }
         var h = Header { name: String.create(), value: String.create() };
-        oom(h.name.append(name))?;
-        oom(h.value.append(value))?;
-        return oom(this.headers.push(h));
+        h.name.append(name)?;
+        h.value.append(value)?;
+        return Ok(this.headers.push(h)?);
     }
 
     /// How the body is framed, from the header fields: by length, chunked, or none.
@@ -342,7 +342,7 @@ public async fn readRequest(
         match (await wire.readLineWithin(mut line, MAX_HEAD_LINE, limits.idleMs)) {
             Ok() => {}
             Err(WireError.TooLong) => { return Err(HttpError.HeadersTooLarge); }
-            Err(WireError.OutOfMemory) => { return Err(HttpError.OutOfMemory); }
+            Err(WireError.OutOfMemory(e)) => { return Err(HttpError.OutOfMemory(e)); }
             Err(_) => { return Err(HttpError.Closed); }
         }
         if (line.length > 0) {
@@ -358,7 +358,7 @@ public async fn readRequest(
         match (await wire.readLineWithin(mut line, MAX_HEAD_LINE, limits.readMs)) {
             Ok() => {}
             Err(WireError.TooLong) => { return Err(HttpError.HeadersTooLarge); }
-            Err(WireError.OutOfMemory) => { return Err(HttpError.OutOfMemory); }
+            Err(WireError.OutOfMemory(e)) => { return Err(HttpError.OutOfMemory(e)); }
             Err(e) => { return Err(HttpError.Wire(e)); }
         }
         if (line.length == 0) {
@@ -401,14 +401,9 @@ async fn continueBody(wire: borrow mut Wire) -> Result<void, HttpError> {
     return wireResult(await wire.sendNow("HTTP/1.1 100 Continue\r\n\r\n".bytes()));
 }
 
-fn oom(r: Result<void, AllocError>) -> Result<void, HttpError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(HttpError.OutOfMemory),
-};
-
 fn wireResult(r: Result<void, WireError>) -> Result<void, HttpError> => match (r) {
     Ok() => Ok(),
-    Err(WireError.OutOfMemory) => Err(HttpError.OutOfMemory),
+    Err(WireError.OutOfMemory(e)) => Err(HttpError.OutOfMemory(e)),
     Err(e) => Err(HttpError.Wire(e)),
 };
 

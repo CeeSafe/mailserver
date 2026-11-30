@@ -61,7 +61,7 @@ fn storeAnswer(e: StoreError, missing: StringView) -> Result<Response, AllocErro
     StoreError.NotFound => Response.error(404, missing),
     StoreError.Exists => Response.error(409, "It exists already."),
     StoreError.Invalid => Response.error(400, "Invalid value."),
-    StoreError.OutOfMemory => Err(AllocError.OutOfMemory),
+    StoreError.OutOfMemory(_) => Err(AllocError.OutOfMemory),
     _ => Response.error(500, "The server could not answer."),
 };
 

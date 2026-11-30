@@ -737,10 +737,10 @@ async fn searchCommand(
     byUid: bool,
 ) -> Result<u8, Problem> {
     var q = SearchQuery.create();
-    if (!parsed(parseSearch(r, mut q))?) {
+    if (!parseSearch(r, mut q)?) {
         return tagged(s, "NO", "[BADCHARSET (UTF-8 US-ASCII)] Unsupported charset");
     }
-    parsed(r.finish())?;
+    r.finish()?;
     var found = Vector<u32>.create();
     var failed = false;
     let maxSeq = s.snapshot.announced;
@@ -785,7 +785,7 @@ async fn searchCommand(
         mem(writeNumber(mut out, n as u64))?;
     }
     mem(out.extend("\r\n".bytes()))?;
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     if (failed) {
         return tagged(s, "NO", "[UNAVAILABLE] Some messages could not be read");
     }

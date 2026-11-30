@@ -226,8 +226,8 @@ async fn storeScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     // A delivery wakes its mailbox's watcher only.
     let first = await deliverText(store, alice, inbox, "Subject: one\r\n\r\n")?;
     await deliverText(store, alice, inbox, "Subject: two\r\n\r\n")?;
-    grown(checks.push(await fires(a, 1000) && !await fires(a, 30)))?;
-    grown(checks.push(!await fires(b, 30)))?;
+    checks.push(await fires(a, 1000) && !await fires(a, 30))?;
+    checks.push(!await fires(b, 30))?;
 
     // Flags: only when something changed.
     var uids = UidSet.create();
@@ -236,32 +236,32 @@ async fn storeScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     change.add = FLAG_DELETED;
     var changed = MessageList.create();
     await store.setFlags(alice, inbox, uids, change, mut changed)?;
-    grown(checks.push(await fires(a, 1000)))?;
+    checks.push(await fires(a, 1000))?;
     await store.setFlags(alice, inbox, uids, change, mut changed)?;
-    grown(checks.push(changed.count() == 0 && !await fires(a, 30)))?;
+    checks.push(changed.count() == 0 && !await fires(a, 30))?;
 
     // Expunge.
     var gone = Vector<i64>.create();
     await store.expunge(alice, inbox, mut gone)?;
-    grown(checks.push(gone.length == 1 && await fires(a, 1000) && !await fires(b, 30)))?;
+    checks.push(gone.length == 1 && await fires(a, 1000) && !await fires(b, 30))?;
 
     // A move wakes both mailboxes; a copy only the target.
     var all = UidSet.create();
     all.addRange(1, 100)?;
     var copied = CopyResult.create();
     await store.copy(alice, inbox, archive, all, false, mut copied)?;
-    grown(checks.push(await fires(b, 1000) && !await fires(a, 30)))?;
+    checks.push(await fires(b, 1000) && !await fires(a, 30))?;
     await store.copy(alice, inbox, archive, all, true, mut copied)?;
-    grown(checks.push(await fires(a, 1000) && await fires(b, 1000)))?;
+    checks.push(await fires(a, 1000) && await fires(b, 1000))?;
 
     // Mailbox-list changes wake all of the user's watchers.
     let made = await store.createMailbox(alice, "Projects", "")?;
-    grown(checks.push(await fires(a, 1000) && await fires(b, 1000)))?;
+    checks.push(await fires(a, 1000) && await fires(b, 1000))?;
     await store.renameMailbox(alice, "Projects", "Work")?;
-    grown(checks.push(await fires(a, 1000) && await fires(b, 1000)))?;
+    checks.push(await fires(a, 1000) && await fires(b, 1000))?;
     await store.deleteMailbox(alice, made)?;
-    grown(checks.push(await fires(a, 1000) && await fires(b, 1000)))?;
-    grown(checks.push(await bus.count() == 2))?;
+    checks.push(await fires(a, 1000) && await fires(b, 1000))?;
+    checks.push(await bus.count() == 2)?;
     return Ok();
 }
 

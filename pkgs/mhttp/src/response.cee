@@ -207,7 +207,7 @@ public async fn writeResponse(
     var out = Vector<u8>.create();
     match (renderResponse(response, keepAlive, head, Clock.unixMillis() / 1000, mut out)) {
         Ok() => {}
-        Err(_) => { return Err(WireError.OutOfMemory); }
+        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     return await wire.sendNow(out.view());
 }

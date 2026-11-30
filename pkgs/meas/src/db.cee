@@ -9,17 +9,12 @@ import postgres.PgRows;
 /// Why a command could not be answered: the store is down (503), or memory ran out (500).
 public enum EasFail {
     Unavailable,
-    Memory,
+    @from Memory(AllocError),
 }
-
-fn mem(r: Result<void, AllocError>) -> Result<void, EasFail> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(EasFail.Memory),
-};
 
 fn pg(r: Result<void, PgError>) -> Result<void, EasFail> => match (r) {
     Ok() => Ok(),
-    Err(_) => Err(EasFail.Memory),
+    Err(_) => Err(EasFail.Memory(AllocError.OutOfMemory)),
 };
 
 /// One query on a pooled connection.
@@ -56,18 +51,18 @@ async fn batch(connection: borrow mut PgConnection, sql: StringView) -> Result<v
 /// `{1,2,3}`: an int8[] parameter's text.
 fn arrayText(values: borrow Vector<i64>, into: borrow mut String) -> Result<void, EasFail> {
     into.clear();
-    mem(into.append("{"))?;
+    into.append("{")?;
     for (i in 0..values.length) {
         if (i > 0) {
-            mem(into.append(","))?;
+            into.append(",")?;
         }
-        mem(into.appendNumber(values[i]))?;
+        into.appendNumber(values[i])?;
     }
-    mem(into.append("}"))?;
+    into.append("}")?;
     return Ok();
 }
 
 fn copyText(rows: borrow PgRows, row: usize, column: usize, into: borrow mut String) -> Result<void, EasFail> {
     into.clear();
-    return mem(into.append(rows.text(row, column) ?? ""));
+    return Ok(into.append(rows.text(row, column) ?? "")?);
 }

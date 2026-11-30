@@ -122,14 +122,14 @@ async fn readReply(wire: borrow mut Wire, reply: borrow mut Reply, timeoutMs: u6
         if (reply.text.length > 0) {
             match (reply.text.push(0x20)) {
                 Ok() => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         }
         for (c in line.view()) {
             if (reply.text.length < 512) {
                 match (reply.text.push(if (c < 0x20 || c == 0x7f) 0x20 else c)) {
                     Ok() => {}
-                    Err(_) => { return Err(WireError.OutOfMemory); }
+                    Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
                 }
             }
         }
@@ -182,7 +182,7 @@ async fn greet(
         if (first) {
             match (reply.text.extend(line.view())) {
                 Ok() => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         }
         if (!first && reply.code == 250 && line.length > 4) {
@@ -254,7 +254,7 @@ fn setResult(r: borrow mut RecipientResult, outcome: u8, text: Slice<u8>) -> Res
         Some(t) => {
             match (r.reply.append(t)) {
                 Ok() => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         }
         null => {}
@@ -343,7 +343,7 @@ public async fn openSession(
     var caps = noCapabilities();
     match (await establish(mut wires, serverName, settings, tlsConfig, level, tlsa, mut caps, result)) {
         Ok() => {}
-        Err(WireError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+        Err(WireError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
         Err(_) => {
             if (result.kind != HOST_TLS_FAILED && result.kind != HOST_TLS_POLICY) {
                 noteHost(result, HOST_UNUSABLE, "451 4.4.2 Connection to the receiving server was lost".bytes());
@@ -416,7 +416,7 @@ public async fn transact(
             session.idleSince = Clock.unixMillis();
             return Ok(SESSION_REUSABLE);
         }
-        Err(WireError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+        Err(WireError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
         Err(_) => {
             // The connection broke: accepted recipients are transient, since the server never said it took the
             // message.
@@ -559,10 +559,10 @@ async fn establish(
         Ok(w) => {
             match (wires.push(w)) {
                 Ok() => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         }
-        Err(WireError.OutOfMemory) => { return Err(WireError.OutOfMemory); }
+        Err(WireError.OutOfMemory(e)) => { return Err(WireError.OutOfMemory(e)); }
         Err(_) => {
             if (level == TLS_DANE) {
                 noteHost(
@@ -641,7 +641,7 @@ async fn transaction(
         var n = Vector<u8>.create();
         match (appendDecimal(mut n, message.size)) {
             Ok() => {}
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         w.send(" SIZE=".bytes())?;
         w.send(n.view())?;
@@ -680,7 +680,7 @@ async fn transaction(
         var mailText = Vector<u8>.create();
         match (mailText.extend(reply.text.view())) {
             Ok() => {}
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         for (i in 0..recipients.length) {
             await readReply(w, mut reply, settings.commandTimeout)?;
@@ -776,13 +776,13 @@ async fn sendMessage(w: borrow mut Wire, message: Message, settings: borrow Clie
     var chunk = Vector<u8>.create();
     match (chunk.resize(SEND_CHUNK, 0)) {
         Ok() => {}
-        Err(_) => { return Err(WireError.OutOfMemory); }
+        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     var out = Vector<u8>.create();
     var state = Stuffing { lineStart: true, lastCr: false };
     match (stuff(message.prefix, mut state, mut out)) {
         Ok() => {}
-        Err(_) => { return Err(WireError.OutOfMemory); }
+        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     w.send(out.view())?;
     let fileSize = message.size - (message.prefix.length as u64);
@@ -801,7 +801,7 @@ async fn sendMessage(w: borrow mut Wire, message: Message, settings: borrow Clie
         out.clear();
         match (stuff(chunk[0..n], mut state, mut out)) {
             Ok() => {}
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         w.send(out.view())?;
         await flushWithin(w, settings.blockTimeout)?;

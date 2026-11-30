@@ -18,7 +18,7 @@ fn component(raw: Slice<u8>, index: usize, into: borrow mut Vector<u8>) -> Resul
     while (at <= raw.length) {
         if (at == raw.length || (raw[at] == 0x3b && (at == 0 || raw[at - 1] != 0x5c))) {
             if (n == index) {
-                mem(unescapeText(raw[start..at], into))?;
+                unescapeText(raw[start..at], into)?;
                 return Ok();
             }
             n += 1;
@@ -54,25 +54,25 @@ fn easDate(raw: Slice<u8>, into: borrow mut String) -> Result<bool, EasFail> {
             break;
         }
         if (b >= 0x30 && b <= 0x39) {
-            mem(digits.push(b))?;
+            digits.push(b)?;
         }
     }
     let d = digits.view();
     if (d.length == 8) {
-        mem(into.append(StringView.fromUtf8(d[0..4]) ?? ""))?;
-        mem(into.append("-"))?;
-        mem(into.append(StringView.fromUtf8(d[4..6]) ?? ""))?;
-        mem(into.append("-"))?;
-        mem(into.append(StringView.fromUtf8(d[6..8]) ?? ""))?;
+        into.append(StringView.fromUtf8(d[0..4]) ?? "")?;
+        into.append("-")?;
+        into.append(StringView.fromUtf8(d[4..6]) ?? "")?;
+        into.append("-")?;
+        into.append(StringView.fromUtf8(d[6..8]) ?? "")?;
     } else if (d.length == 4) {
-        mem(into.append("1604-"))?;
-        mem(into.append(StringView.fromUtf8(d[0..2]) ?? ""))?;
-        mem(into.append("-"))?;
-        mem(into.append(StringView.fromUtf8(d[2..4]) ?? ""))?;
+        into.append("1604-")?;
+        into.append(StringView.fromUtf8(d[0..2]) ?? "")?;
+        into.append("-")?;
+        into.append(StringView.fromUtf8(d[2..4]) ?? "")?;
     } else {
         return Ok(false);
     }
-    mem(into.append("T00:00:00.000Z"))?;
+    into.append("T00:00:00.000Z")?;
     return Ok(true);
 }
 
@@ -80,7 +80,7 @@ fn easDate(raw: Slice<u8>, into: borrow mut String) -> Result<bool, EasFail> {
 fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -> Result<void, EasFail> {
     let lines = match (ContentLines.parse(data)) {
         Ok(l) => l,
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     };
     if (lines.count() == 0 || !lines.begins(0, "VCARD")) {
         return Ok();
@@ -102,7 +102,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
     match (lines.property(from, to, 1, "FN")) {
         Some(l) => {
             value.clear();
-            mem(lines.textValue(l, mut value))?;
+            lines.textValue(l, mut value)?;
             if (value.length > 0) {
                 w.elementBytes(PAGE_CONTACTS, "FileAs", value.view());
             }
@@ -118,7 +118,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
         }
         if (lines.nameIs(i, "EMAIL") && emails < 3) {
             value.clear();
-            mem(lines.textValue(i, mut value))?;
+            lines.textValue(i, mut value)?;
             emails += 1;
             w.elementBytes(
                 PAGE_CONTACTS,
@@ -127,7 +127,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
             );
         } else if (lines.nameIs(i, "TEL")) {
             value.clear();
-            mem(lines.textValue(i, mut value))?;
+            lines.textValue(i, mut value)?;
             let whole = value.view().trim();
             let t = if (whole.length > 4 && whole[0..4].equalsIgnoreAsciiCase("tel:".bytes())) whole[4..] else whole;
             let fax = lines.paramHas(i, "TYPE", "FAX");
@@ -172,8 +172,8 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
             let fields = ["Street", "City", "State", "PostalCode", "Country"];
             for (k in 0..5) {
                 var name = String.create();
-                mem(name.append(prefix))?;
-                mem(name.append(fields[k]))?;
+                name.append(prefix)?;
+                name.append(fields[k])?;
                 writePart(w, raw, k + 2, PAGE_CONTACTS, name.view())?;
             }
         }
@@ -189,7 +189,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
     match (lines.property(from, to, 1, "TITLE")) {
         Some(l) => {
             value.clear();
-            mem(lines.textValue(l, mut value))?;
+            lines.textValue(l, mut value)?;
             if (value.length > 0) {
                 w.elementBytes(PAGE_CONTACTS, "JobTitle", value.view());
             }
@@ -228,7 +228,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
                     e += 1;
                 }
                 var one = Vector<u8>.create();
-                mem(unescapeText(raw[at..e], mut one))?;
+                unescapeText(raw[at..e], mut one)?;
                 if (one.length > 0) {
                     w.elementBytes(PAGE_CONTACTS, "Category", one.view());
                 }
@@ -241,7 +241,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
     match (lines.property(from, to, 1, "NOTE")) {
         Some(l) => {
             value.clear();
-            mem(lines.textValue(l, mut value))?;
+            lines.textValue(l, mut value)?;
             let cut = cutAt(value.view(), opts.truncation);
             w.start(PAGE_BASE, "Body");
             w.element(PAGE_BASE, "Type", "1");
@@ -277,7 +277,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
     match (lines.property(from, to, 1, "NICKNAME")) {
         Some(l) => {
             value.clear();
-            mem(lines.textValue(l, mut value))?;
+            lines.textValue(l, mut value)?;
             if (value.length > 0) {
                 w.elementBytes(PAGE_CONTACTS2, "NickName", value.view());
             }
@@ -290,7 +290,7 @@ fn writeContact(w: borrow mut WbxmlWriter, data: Slice<u8>, opts: BodyOptions) -
 // ---- From the device ----
 
 fn escaped(value: StringView, into: borrow mut Vector<u8>) -> Result<void, EasFail> =>
-    mem(escapeText(value.bytes(), into));
+    Ok(escapeText(value.bytes(), into)?);
 
 fn joinParts(
     doc: borrow XmlDocument,
@@ -302,7 +302,7 @@ fn joinParts(
     var any = false;
     for (i in 0..names.length) {
         if (i > 0) {
-            mem(into.push(0x3b))?;
+            into.push(0x3b)?;
         }
         let v = childValue(doc, data, NS_CONTACTS, names[i]);
         if (v.length > 0) {
@@ -319,7 +319,7 @@ fn simpleLine(into: borrow mut Vector<u8>, name: StringView, value: StringView) 
     }
     var v = Vector<u8>.create();
     escaped(value, mut v)?;
-    return mem(appendLine(into, name, v.view()));
+    return Ok(appendLine(into, name, v.view())?);
 }
 
 fn vcardDate(text: StringView, into: borrow mut Vector<u8>, name: StringView) -> Result<void, EasFail> {
@@ -327,7 +327,7 @@ fn vcardDate(text: StringView, into: borrow mut Vector<u8>, name: StringView) ->
     if (t.length < 10) {
         return Ok();
     }
-    return mem(appendLine(into, name, t.bytes()[0..10]));
+    return Ok(appendLine(into, name, t.bytes()[0..10])?);
 }
 
 /// A vCard 3.0 made from a device's Contacts ApplicationData, with UID `uid`.
@@ -338,7 +338,7 @@ fn contactFromEas(
     into: borrow mut Vector<u8>,
 ) -> Result<void, EasFail> {
     into.clear();
-    mem(into.extend("BEGIN:VCARD\r\nVERSION:3.0\r\nPRODID:-//mailserver//ActiveSync//EN\r\n".bytes()))?;
+    into.extend("BEGIN:VCARD\r\nVERSION:3.0\r\nPRODID:-//mailserver//ActiveSync//EN\r\n".bytes())?;
     simpleLine(into, "UID", uid)?;
     var structured = Vector<u8>.create();
     let named = joinParts(doc, data, ["LastName", "FirstName", "MiddleName", "Title", "Suffix"][..], mut structured)?;
@@ -346,7 +346,7 @@ fn contactFromEas(
     var full = String.create();
     let fileAs = childValue(doc, data, NS_CONTACTS, "FileAs");
     if (fileAs.length > 0) {
-        mem(full.append(fileAs))?;
+        full.append(fileAs)?;
     } else {
         for (part in [
             childValue(doc, data, NS_CONTACTS, "FirstName"),
@@ -355,25 +355,25 @@ fn contactFromEas(
         ]) {
             if (part.length > 0) {
                 if (full.length > 0) {
-                    mem(full.append(" "))?;
+                    full.append(" ")?;
                 }
-                mem(full.append(part))?;
+                full.append(part)?;
             }
         }
     }
     if (full.length == 0) {
-        mem(full.append(childValue(doc, data, NS_CONTACTS, "CompanyName")))?;
+        full.append(childValue(doc, data, NS_CONTACTS, "CompanyName"))?;
     }
     if (full.length == 0) {
-        mem(full.append(childValue(doc, data, NS_CONTACTS, "Email1Address")))?;
+        full.append(childValue(doc, data, NS_CONTACTS, "Email1Address"))?;
     }
     var formatted = Vector<u8>.create();
     escaped(full.view(), mut formatted)?;
-    mem(appendLine(into, "FN", formatted.view()))?;
+    appendLine(into, "FN", formatted.view())?;
     if (named) {
-        mem(appendLine(into, "N", structured.view()))?;
+        appendLine(into, "N", structured.view())?;
     } else {
-        mem(appendLine(into, "N", ";;;;".bytes()))?;
+        appendLine(into, "N", ";;;;".bytes())?;
     }
     for (e in ["Email1Address", "Email2Address", "Email3Address"]) {
         simpleLine(into, "EMAIL;TYPE=INTERNET", childValue(doc, data, NS_CONTACTS, e))?;
@@ -392,16 +392,16 @@ fn contactFromEas(
         var names = Vector<String>.create();
         for (field in ["Street", "City", "State", "PostalCode", "Country"]) {
             var n = String.create();
-            mem(n.append(kind))?;
-            mem(n.append(field))?;
-            mem(names.push(n))?;
+            n.append(kind)?;
+            n.append(field)?;
+            names.push(n)?;
         }
         address.clear();
-        mem(address.extend(";;".bytes()))?;
+        address.extend(";;".bytes())?;
         var any = false;
         for (k in 0..names.length) {
             if (k > 0) {
-                mem(address.push(0x3b))?;
+                address.push(0x3b)?;
             }
             let v = childValue(doc, data, NS_CONTACTS, names[k].view());
             if (v.length > 0) {
@@ -412,47 +412,47 @@ fn contactFromEas(
         if (any) {
             let label: StringView =
                 if (kind == "Business") "ADR;TYPE=WORK" else if (kind == "Home") "ADR;TYPE=HOME" else "ADR";
-            mem(appendLine(into, label, address.view()))?;
+            appendLine(into, label, address.view())?;
         }
     }
     if (joinParts(doc, data, ["CompanyName", "Department"][..], mut structured)?) {
-        mem(appendLine(into, "ORG", structured.view()))?;
+        appendLine(into, "ORG", structured.view())?;
     }
     simpleLine(into, "TITLE", childValue(doc, data, NS_CONTACTS, "JobTitle"))?;
     let web = childValue(doc, data, NS_CONTACTS, "WebPage");
     if (web.length > 0) {
-        mem(appendLine(into, "URL", web.bytes()))?;
+        appendLine(into, "URL", web.bytes())?;
     }
     vcardDate(childValue(doc, data, NS_CONTACTS, "Birthday"), into, "BDAY")?;
     vcardDate(childValue(doc, data, NS_CONTACTS, "Anniversary"), into, "X-ANNIVERSARY")?;
     match (doc.child(data, NS_CONTACTS, "Categories")) {
         Some(cats) => {
             var list = Vector<usize>.create();
-            mem(doc.children(cats, mut list))?;
+            doc.children(cats, mut list)?;
             var joined = Vector<u8>.create();
             for (c in list.view()) {
                 if (joined.length > 0) {
-                    mem(joined.push(0x2c))?;
+                    joined.push(0x2c)?;
                 }
                 escaped(doc.trimmed(c), mut joined)?;
             }
             if (joined.length > 0) {
-                mem(appendLine(into, "CATEGORIES", joined.view()))?;
+                appendLine(into, "CATEGORIES", joined.view())?;
             }
         }
         null => {}
     }
     var note = String.create();
     match (doc.child(data, NS_BASE, "Body")) {
-        Some(b) => { mem(note.append(childValue(doc, b, NS_BASE, "Data")))?; }
-        null => { mem(note.append(childValue(doc, data, NS_CONTACTS, "Body")))?; }
+        Some(b) => { note.append(childValue(doc, b, NS_BASE, "Data"))?; }
+        null => { note.append(childValue(doc, data, NS_CONTACTS, "Body"))?; }
     }
     simpleLine(into, "NOTE", note.view())?;
     simpleLine(into, "NICKNAME", childValue(doc, data, NS_CONTACTS2, "NickName"))?;
     let picture = childValue(doc, data, NS_CONTACTS, "Picture");
     if (picture.length > 0) {
-        mem(appendLine(into, "PHOTO;ENCODING=b;TYPE=JPEG", picture.bytes()))?;
+        appendLine(into, "PHOTO;ENCODING=b;TYPE=JPEG", picture.bytes())?;
     }
-    mem(into.extend("END:VCARD\r\n".bytes()))?;
+    into.extend("END:VCARD\r\n".bytes())?;
     return Ok();
 }

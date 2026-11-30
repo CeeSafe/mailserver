@@ -71,9 +71,9 @@ fn outgoing(mime: Slice<u8>, sender: StringView, into: borrow mut Vector<u8>) ->
     for (i in 0..mime.length) {
         let b = mime[i];
         if (b == 0x0a && (i == 0 || mime[i - 1] != 0x0d)) {
-            mem(crlf.push(0x0d))?;
+            crlf.push(0x0d)?;
         }
-        mem(crlf.push(b))?;
+        crlf.push(b)?;
     }
     let m = crlf.view();
     let end = headerEnd(m);
@@ -104,34 +104,34 @@ fn outgoing(mime: Slice<u8>, sender: StringView, into: borrow mut Vector<u8>) ->
             }
         }
         if (!skipping) {
-            mem(header.extend(line))?;
+            header.extend(line)?;
         }
         at = lineEnd;
     }
     if (!hasFrom) {
-        mem(into.extend("From: ".bytes()))?;
-        mem(into.extend(sender.bytes()))?;
-        mem(into.extend("\r\n".bytes()))?;
+        into.extend("From: ".bytes())?;
+        into.extend(sender.bytes())?;
+        into.extend("\r\n".bytes())?;
     }
     if (!hasDate) {
         var date = Vector<u8>.create();
-        mem(msmtp.appendDate(mut date, Clock.unixMillis() / 1000))?;
-        mem(into.extend("Date: ".bytes()))?;
-        mem(into.extend(date.view()))?;
-        mem(into.extend("\r\n".bytes()))?;
+        msmtp.appendDate(mut date, Clock.unixMillis() / 1000)?;
+        into.extend("Date: ".bytes())?;
+        into.extend(date.view())?;
+        into.extend("\r\n".bytes())?;
     }
     if (!hasId) {
         var id = String.create();
         newUid(mut id)?;
-        mem(into.extend("Message-ID: <".bytes()))?;
-        mem(into.extend(id.view().bytes()))?;
-        mem(into.push(0x40))?;
+        into.extend("Message-ID: <".bytes())?;
+        into.extend(id.view().bytes())?;
+        into.push(0x40)?;
         let domain = sender[(sender.indexOf("@") ?? 0)..];
-        mem(into.extend(if (domain.length > 1) domain[1..].bytes() else "localhost".bytes()))?;
-        mem(into.extend(">\r\n".bytes()))?;
+        into.extend(if (domain.length > 1) domain[1..].bytes() else "localhost".bytes())?;
+        into.extend(">\r\n".bytes())?;
     }
-    mem(into.extend(header.view()))?;
-    mem(into.extend(m[end..]))?;
+    into.extend(header.view())?;
+    into.extend(m[end..])?;
     return Ok();
 }
 
@@ -140,9 +140,9 @@ fn recipientsOf(mime: Slice<u8>, into: borrow mut Vector<String>) -> Result<void
     into.clear();
     var scanner = MimeScanner.create();
     let head = mime[0..headerEnd(mime)];
-    mem(scanner.feed(head))?;
+    scanner.feed(head)?;
     var index = MessageIndex.create();
-    mem(scanner.finish(mut index))?;
+    scanner.finish(mut index)?;
     let block = index.headerBlock(0);
     // Each occurrence of each field.
     var at: usize = 0;
@@ -163,10 +163,10 @@ fn recipientsOf(mime: Slice<u8>, into: borrow mut Vector<String>) -> Result<void
             taking = startsField(line, "To") || startsField(line, "Cc") || startsField(line, "Bcc");
             if (taking) {
                 let colon = (StringView.fromUtf8(line) ?? ":").indexOf(":") ?? 0;
-                mem(current.extend(line[(colon + 1)..]))?;
+                current.extend(line[(colon + 1)..])?;
             }
         } else if (taking) {
-            mem(current.extend(line))?;
+            current.extend(line)?;
         }
         if (e >= block.length) {
             if (taking) {
@@ -181,7 +181,7 @@ fn recipientsOf(mime: Slice<u8>, into: borrow mut Vector<String>) -> Result<void
 
 fn addAddresses(value: Slice<u8>, into: borrow mut Vector<String>) -> Result<void, EasFail> {
     var list = AddressList.create();
-    mem(parseAddressList(value, mut list))?;
+    parseAddressList(value, mut list)?;
     for (i in 0..list.count()) {
         match (list.mailbox(i)) {
             Some(mailbox) => {
@@ -189,12 +189,12 @@ fn addAddresses(value: Slice<u8>, into: borrow mut Vector<String>) -> Result<voi
                     Some(host) => {
                         var a = String.create();
                         var bytes = Vector<u8>.create();
-                        mem(bytes.extend(mailbox))?;
-                        mem(bytes.push(0x40))?;
+                        bytes.extend(mailbox)?;
+                        bytes.push(0x40)?;
                         for (b in host) {
-                            mem(bytes.push(if (b >= 0x41 && b <= 0x5a) b + 0x20 else b))?;
+                            bytes.push(if (b >= 0x41 && b <= 0x5a) b + 0x20 else b)?;
                         }
-                        mem(a.append(StringView.fromUtf8(bytes.view()) ?? ""))?;
+                        a.append(StringView.fromUtf8(bytes.view()) ?? "")?;
                         var seen = false;
                         for (x in into.view()) {
                             if (x.view().equalsIgnoreAsciiCase(a.view())) {
@@ -202,7 +202,7 @@ fn addAddresses(value: Slice<u8>, into: borrow mut Vector<String>) -> Result<voi
                             }
                         }
                         if (!seen && a.length > 2) {
-                            mem(into.push(a))?;
+                            into.push(a)?;
                         }
                     }
                     null => {}
@@ -230,12 +230,12 @@ async fn submit(
     }
     let store = borrow mail.store;
     var scanner = MimeScanner.create();
-    mem(scanner.feed(message.view()))?;
+    scanner.feed(message.view())?;
     var index = MessageIndex.create();
-    mem(scanner.finish(mut index))?;
+    scanner.finish(mut index)?;
     var renderer = Renderer.create();
     var meta = Vector<u8>.create();
-    mem(encodeMeta(index, mut renderer, mut meta))?;
+    encodeMeta(index, mut renderer, mut meta)?;
     let now = Clock.unixMillis();
     var targets = Vector<Delivery>.create();
     var outbound = Outbound.create();
@@ -254,15 +254,15 @@ async fn submit(
                 }
             }
             if (!known && to.inboxId != 0) {
-                mem(users.push(to.userId))?;
+                users.push(to.userId)?;
                 var d = Delivery.to(to.userId, to.inboxId, now);
-                mem(d.meta.extend(meta.view()))?;
-                mem(targets.push(d))?;
+                d.meta.extend(meta.view())?;
+                targets.push(d)?;
             }
         } else if (to.isRemote() || to.isNotLocal()) {
             var r = String.create();
-            mem(r.append(if (to.isRemote()) to.address.view() else a.view()))?;
-            mem(outbound.recipients.push(r))?;
+            r.append(if (to.isRemote()) to.address.view() else a.view())?;
+            outbound.recipients.push(r)?;
         }
         // An unknown local address is dropped, as SMTP would refuse it.
     }
@@ -271,14 +271,14 @@ async fn submit(
             Ok(Some(sent)) => {
                 var d = Delivery.to(s.userId, sent, now);
                 d.flags = FLAG_SEEN;
-                mem(d.meta.extend(meta.view()))?;
-                mem(targets.push(d))?;
+                d.meta.extend(meta.view())?;
+                targets.push(d)?;
             }
             Ok(null) => {}
             Err(_) => { return Err(EasFail.Unavailable); }
         }
     }
-    mem(outbound.sender.append(s.email.view()))?;
+    outbound.sender.append(s.email.view())?;
     outbound.userId = s.userId;
     let blobs = store.blobs();
     let bytes = message.view();
@@ -348,7 +348,7 @@ async fn originalMessage(
     var uids = UidSet.create();
     match (uids.add(uid)) {
         Ok() => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     var list = MessageList.create();
     match (await mail.store.fetchMessages(s.userId, mailbox, uids, false, mut list)) {
@@ -361,7 +361,7 @@ async fn originalMessage(
     var hash = Vector<u8>.create();
     match (list.blob(0, mut hash)) {
         Ok() => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     return await loadMessage(borrow mail.store, hash.view(), into);
 }
@@ -371,10 +371,10 @@ fn withAttachment(mime: Slice<u8>, original: Slice<u8>, into: borrow mut Vector<
     into.clear();
     let end = headerEnd(mime);
     var boundary = String.create();
-    mem(boundary.append("=_forward_"))?;
+    boundary.append("=_forward_")?;
     var id = String.create();
     newUid(mut id)?;
-    mem(boundary.append(id.view()))?;
+    boundary.append(id.view())?;
     // The outer header: the message's fields but its MIME ones; the inner part: those, and the body.
     var outer = Vector<u8>.create();
     var inner = Vector<u8>.create();
@@ -400,32 +400,30 @@ fn withAttachment(mime: Slice<u8>, original: Slice<u8>, into: borrow mut Vector<
             at = lineEnd;
             continue;
         }
-        mem(if (toInner) inner.extend(line) else outer.extend(line))?;
+        (if (toInner) inner.extend(line) else outer.extend(line))?;
         at = lineEnd;
     }
-    mem(into.extend(outer.view()))?;
-    mem(into.extend("MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"".bytes()))?;
-    mem(into.extend(boundary.view().bytes()))?;
-    mem(into.extend("\"\r\n\r\n--".bytes()))?;
-    mem(into.extend(boundary.view().bytes()))?;
-    mem(into.extend("\r\n".bytes()))?;
+    into.extend(outer.view())?;
+    into.extend("MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"".bytes())?;
+    into.extend(boundary.view().bytes())?;
+    into.extend("\"\r\n\r\n--".bytes())?;
+    into.extend(boundary.view().bytes())?;
+    into.extend("\r\n".bytes())?;
     if (inner.length == 0) {
-        mem(into.extend("Content-Type: text/plain; charset=utf-8\r\n".bytes()))?;
+        into.extend("Content-Type: text/plain; charset=utf-8\r\n".bytes())?;
     }
-    mem(into.extend(inner.view()))?;
-    mem(into.extend("\r\n".bytes()))?;
-    mem(into.extend(mime[end..]))?;
-    mem(into.extend("\r\n--".bytes()))?;
-    mem(into.extend(boundary.view().bytes()))?;
-    mem(
-        into.extend(
-            "\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"forwarded.eml\"\r\n\r\n".bytes(),
-        ),
+    into.extend(inner.view())?;
+    into.extend("\r\n".bytes())?;
+    into.extend(mime[end..])?;
+    into.extend("\r\n--".bytes())?;
+    into.extend(boundary.view().bytes())?;
+    into.extend(
+        "\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"forwarded.eml\"\r\n\r\n".bytes(),
     )?;
-    mem(into.extend(original))?;
-    mem(into.extend("\r\n--".bytes()))?;
-    mem(into.extend(boundary.view().bytes()))?;
-    mem(into.extend("--\r\n".bytes()))?;
+    into.extend(original)?;
+    into.extend("\r\n--".bytes())?;
+    into.extend(boundary.view().bytes())?;
+    into.extend("--\r\n".bytes())?;
     return Ok();
 }
 
@@ -460,13 +458,13 @@ async fn composeMail(
             Err(_) => { return composeStatus(command, "103"); }
         };
         match (doc.find(doc.root(), NS_COMPOSE, "Mime")) {
-            Some(m) => { mem(mime.extend(doc.text(m)))?; }
+            Some(m) => { mime.extend(doc.text(m))?; }
             null => { return composeStatus(command, "103"); }
         }
         saveInSent = doc.find(doc.root(), NS_COMPOSE, "SaveInSentItems") != null;
         replace = doc.find(doc.root(), NS_COMPOSE, "ReplaceMime") != null;
     } else {
-        mem(mime.extend(raw))?;
+        mime.extend(raw)?;
     }
     if (mime.length == 0) {
         return composeStatus(command, "103");
@@ -483,13 +481,13 @@ async fn composeMail(
                 if (await originalMessage(mail, s, src[0], src[1], mut original)?) {
                     withAttachment(mime.view(), original.bytes.view(), mut message)?;
                 } else {
-                    mem(message.extend(mime.view()))?;
+                    message.extend(mime.view())?;
                 }
             }
-            null => { mem(message.extend(mime.view()))?; }
+            null => { message.extend(mime.view())?; }
         }
     } else {
-        mem(message.extend(mime.view()))?;
+        message.extend(mime.view())?;
     }
     if (!(await submit(mail, s, message.view(), saveInSent)?)) {
         return composeStatus(command, "103");
@@ -499,13 +497,13 @@ async fn composeMail(
             var uids = UidSet.create();
             match (uids.add(src[1])) {
                 Ok() => {}
-                Err(_) => { return Err(EasFail.Memory); }
+                Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
             }
             var change = FlagChange.create();
             if (command == "smartreply") {
                 change.add = FLAG_ANSWERED;
             } else {
-                mem(change.addKeywords.append("$Forwarded"))?;
+                change.addKeywords.append("$Forwarded")?;
             }
             var changed = MessageList.create();
             match (await mail.store.setFlags(s.userId, src[0], uids, change, mut changed)) {
@@ -527,18 +525,16 @@ async fn sendCalendarReply(
     ics: Slice<u8>,
 ) -> Result<void, EasFail> {
     var m = Vector<u8>.create();
-    mem(m.extend("From: ".bytes()))?;
-    mem(m.extend(s.email.view().bytes()))?;
-    mem(m.extend("\r\nTo: ".bytes()))?;
-    mem(m.extend(to))?;
-    mem(m.extend("\r\nSubject: ".bytes()))?;
-    mem(m.extend(subject))?;
-    mem(
-        m.extend(
-            "\r\nMIME-Version: 1.0\r\nContent-Type: text/calendar; method=REPLY; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n".bytes(),
-        ),
+    m.extend("From: ".bytes())?;
+    m.extend(s.email.view().bytes())?;
+    m.extend("\r\nTo: ".bytes())?;
+    m.extend(to)?;
+    m.extend("\r\nSubject: ".bytes())?;
+    m.extend(subject)?;
+    m.extend(
+        "\r\nMIME-Version: 1.0\r\nContent-Type: text/calendar; method=REPLY; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n".bytes(),
     )?;
-    mem(m.extend(ics))?;
+    m.extend(ics)?;
     await submit(mail, s, m.view(), false)?;
     return Ok();
 }

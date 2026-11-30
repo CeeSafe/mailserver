@@ -26,7 +26,7 @@ public fn parseXml(text: Slice<u8>) -> Result<XmlDocument, XmlError> {
     }
     var doc = match (XmlDocument.create()) {
         Ok(d) => d,
-        Err(_) => { return Err(XmlError.OutOfMemory); }
+        Err(_) => { return Err(XmlError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     var reader = XmlReader {
         at: 0,
@@ -105,7 +105,7 @@ fn decodeInto(raw: Slice<u8>, out: borrow mut Vector<u8>) -> Result<void, XmlErr
             return Err(XmlError.Malformed);
         }
         if (c != 0x26) {
-            oomXml(out.push(c))?;
+            out.push(c)?;
             i += 1;
             continue;
         }
@@ -118,15 +118,15 @@ fn decodeInto(raw: Slice<u8>, out: borrow mut Vector<u8>) -> Result<void, XmlErr
         }
         let name = raw[(i + 1)..semi];
         if (name == "lt".bytes()) {
-            oomXml(out.push(0x3c))?;
+            out.push(0x3c)?;
         } else if (name == "gt".bytes()) {
-            oomXml(out.push(0x3e))?;
+            out.push(0x3e)?;
         } else if (name == "amp".bytes()) {
-            oomXml(out.push(0x26))?;
+            out.push(0x26)?;
         } else if (name == "quot".bytes()) {
-            oomXml(out.push(0x22))?;
+            out.push(0x22)?;
         } else if (name == "apos".bytes()) {
-            oomXml(out.push(0x27))?;
+            out.push(0x27)?;
         } else if (name.length >= 2 && name[0] == 0x23) {
             var cp: u32 = 0;
             let hex = name[1] == 0x78;
@@ -147,12 +147,13 @@ fn decodeInto(raw: Slice<u8>, out: borrow mut Vector<u8>) -> Result<void, XmlErr
                 }
             }
             // Char (XML 1.0 §2.2): no NUL or other C0 controls but TAB, LF and CR; no surrogates.
-            if ((cp < 0x20 && cp != 0x09 && cp != 0x0a && cp != 0x0d) || (cp >= 0xd800 && cp <= 0xdfff) || cp == 0xfffe || cp == 0xffff) {
+            if ((cp < 0x20 && cp != 0x09 && cp != 0x0a && cp != 0x0d) ||
+                (cp >= 0xd800 && cp <= 0xdfff) || cp == 0xfffe || cp == 0xffff) {
                 return Err(XmlError.Malformed);
             }
             match (appendUtf8(out, cp)) {
                 Ok() => {}
-                Err(_) => { return Err(XmlError.OutOfMemory); }
+                Err(_) => { return Err(XmlError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         } else {
             return Err(XmlError.Malformed);
@@ -261,14 +262,16 @@ struct XmlReader {
 
     fn bind(borrow mut this, prefix: Slice<u8>, uri: Slice<u8>) -> Result<void, XmlError> {
         let p = this.names.length;
-        oomXml(this.names.extend(prefix))?;
+        this.names.extend(prefix)?;
         let pe = this.names.length;
-        oomXml(this.names.extend(uri))?;
-        oomXml(this.bindings.push(XmlBinding {
-            prefix: XmlSpan { start: p, end: pe },
-            uri: XmlSpan { start: pe, end: this.names.length },
-            depth: this.tags.length,
-        }))?;
+        this.names.extend(uri)?;
+        this.bindings.push(
+            XmlBinding {
+                prefix: XmlSpan { start: p, end: pe },
+                uri: XmlSpan { start: pe, end: this.names.length },
+                depth: this.tags.length,
+            },
+        )?;
         return Ok();
     }
 
@@ -298,7 +301,7 @@ struct XmlReader {
         let prefix = text[name.start..parts[0]];
         if (prefix == "xml".bytes()) {
             let start = this.names.length;
-            oomXml(this.names.extend(XML_NAMESPACE.bytes()))?;
+            this.names.extend(XML_NAMESPACE.bytes())?;
             return Ok(XmlSpan { start: start, end: this.names.length });
         }
         return match (this.resolve(prefix)) {
@@ -440,20 +443,19 @@ struct XmlReader {
             let valueStart = this.values.length;
             decodeInto(text[start..this.at], mut this.values)?;
             this.at += 1;
-            oomXml(this.attributes.push(RawAttribute {
-                name: attr,
-                value: XmlSpan { start: valueStart, end: this.values.length },
-            }))?;
+            this.attributes.push(
+                RawAttribute { name: attr, value: XmlSpan { start: valueStart, end: this.values.length } },
+            )?;
         }
         // The tag is open from here: declarations made in it are in scope for it.
-        oomXml(this.tags.push(name))?;
+        this.tags.push(name)?;
         for (i in 0..this.attributes.length) {
             let a = this.attributes[i];
             let qname = text[a.name.start..a.name.end];
             if (qname == "xmlns".bytes()) {
                 let v = a.value;
                 this.scratch.clear();
-                oomXml(this.scratch.extend(this.values[v.start..v.end]))?;
+                this.scratch.extend(this.values[v.start..v.end])?;
                 this.bindPrefixed(text[0..0])?;
             } else if (qname.length > 6 && qname[0..6] == "xmlns:".bytes()) {
                 let v = a.value;
@@ -461,7 +463,7 @@ struct XmlReader {
                     return Err(XmlError.Malformed); // a prefix cannot be undeclared in XML 1.0
                 }
                 this.scratch.clear();
-                oomXml(this.scratch.extend(this.values[v.start..v.end]))?;
+                this.scratch.extend(this.values[v.start..v.end])?;
                 this.bindPrefixed(qname[6..])?;
             }
         }
@@ -489,7 +491,7 @@ struct XmlReader {
     /// Binds `prefix` to the namespace in `scratch`.
     fn bindPrefixed(borrow mut this, prefix: Slice<u8>) -> Result<void, XmlError> {
         var uri = Vector<u8>.create();
-        oomXml(uri.extend(this.scratch.view()))?;
+        uri.extend(this.scratch.view())?;
         return this.bind(prefix, uri.view());
     }
 }

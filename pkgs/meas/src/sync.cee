@@ -50,7 +50,8 @@ struct FolderState {
 }
 
 fn sqlFolderState(lock: bool) -> StringView =>
-    if (lock) "SELECT id, kind, source_id, sync_key, filter_type, body_type, truncation, mime_support FROM eas_folders WHERE device_id = $1 AND collection_id = $2 FOR UPDATE" else "SELECT id, kind, source_id, sync_key, filter_type, body_type, truncation, mime_support FROM eas_folders WHERE device_id = $1 AND collection_id = $2";
+    if (lock) "SELECT id, kind, source_id, sync_key, filter_type, body_type, truncation, mime_support FROM eas_folders WHERE device_id = $1 AND collection_id = $2 FOR UPDATE"
+        else "SELECT id, kind, source_id, sync_key, filter_type, body_type, truncation, mime_support FROM eas_folders WHERE device_id = $1 AND collection_id = $2";
 
 fn stateOf(rows: borrow PgRows) -> FolderState? {
     if (rows.rowCount() == 0) {
@@ -112,27 +113,27 @@ fn filterCutoff(filterType: i32, kind: u8) -> i64 {
 /// (op, item, version), deletes first, then changes, then adds newest first; else their count.
 fn changeSql(kind: u8, limit: bool, into: borrow mut String) -> Result<void, EasFail> {
     into.clear();
-    mem(into.append("WITH cur AS ("))?;
+    into.append("WITH cur AS (")?;
     if (kind == KIND_MAILBOX) {
-        mem(into.append(
+        into.append(
             "SELECT uid AS item, modseq, extract(epoch FROM internal_date)::int8 AS ord FROM messages WHERE mailbox_id = $2 AND flags & 8 = 0 AND ($3::int8 = 0 OR internal_date >= to_timestamp($3::int8::float8))",
-        ))?;
+        )?;
     } else if (kind == KIND_EVENTS) {
-        mem(into.append(
+        into.append(
             "SELECT id AS item, modseq, coalesce(extract(epoch FROM dtstart)::int8, 0) AS ord FROM dav_objects WHERE collection_id = $2 AND NOT deleted AND component = 'VEVENT' AND ($3::int8 = 0 OR dtend IS NULL OR dtend >= to_timestamp($3::int8::float8))",
-        ))?;
+        )?;
     } else {
-        mem(into.append(
+        into.append(
             "SELECT id AS item, modseq, 0::int8 AS ord FROM dav_objects WHERE collection_id = $2 AND NOT deleted AND component = 'VCARD' AND $3::int8 >= 0",
-        ))?;
+        )?;
     }
-    mem(into.append(
+    into.append(
         "), it AS (SELECT item, version FROM eas_items WHERE folder_id = $1 AND NOT gone), c AS (SELECT 0 AS op, it.item, 0::int8 AS version, 0::int8 AS ord FROM it LEFT JOIN cur ON cur.item = it.item WHERE cur.item IS NULL UNION ALL SELECT 1, cur.item, cur.modseq, cur.ord FROM cur JOIN it ON it.item = cur.item WHERE cur.modseq > it.version UNION ALL SELECT 2, cur.item, cur.modseq, cur.ord FROM cur LEFT JOIN it ON it.item = cur.item WHERE it.item IS NULL) ",
-    ))?;
+    )?;
     if (limit) {
-        mem(into.append("SELECT op, item, version FROM c ORDER BY op, ord DESC, item DESC LIMIT $4"))?;
+        into.append("SELECT op, item, version FROM c ORDER BY op, ord DESC, item DESC LIMIT $4")?;
     } else {
-        mem(into.append("SELECT count(*) FROM c"))?;
+        into.append("SELECT count(*) FROM c")?;
     }
     return Ok();
 }
@@ -179,9 +180,9 @@ struct ClientAnswer {
 
 fn itemServerId(collectionId: StringView, item: i64, into: borrow mut String) -> Result<void, EasFail> {
     into.clear();
-    mem(into.append(collectionId))?;
-    mem(into.append(":"))?;
-    return mem(into.appendNumber(item));
+    into.append(collectionId)?;
+    into.append(":")?;
+    return Ok(into.appendNumber(item)?);
 }
 
 /// The item of a ServerId `<folder>:<item>` of folder `collectionId`; null when it is not one of the folder's.
@@ -314,7 +315,7 @@ async fn sync(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) ->
     let doc = borrow body.doc;
     let root = doc.root();
     var collections = Vector<usize>.create();
-    mem(doc.findAll(root, NS_AIRSYNC, "Collection", mut collections))?;
+    doc.findAll(root, NS_AIRSYNC, "Collection", mut collections)?;
     var window = childNumber(doc, root, NS_AIRSYNC, "WindowSize", 0);
     // A long poll (14.0): Wait in minutes, HeartbeatInterval in seconds. Only when nothing needs answering now.
     var waitSeconds = childNumber(doc, root, NS_AIRSYNC, "Wait", 0) * 60;
@@ -544,11 +545,9 @@ async fn syncCollection(
                 more = true;
                 break;
             }
-            mem(changes.push(Change {
-                op: found.int64(r, 0) ?? 0,
-                item: found.int64(r, 1) ?? 0,
-                version: found.int64(r, 2) ?? 0,
-            }))?;
+            changes.push(
+                Change { op: found.int64(r, 0) ?? 0, item: found.int64(r, 1) ?? 0, version: found.int64(r, 2) ?? 0 },
+            )?;
         }
     }
     let newKey = if (changes.length > 0 || hadCommands) next else f.syncKey;
@@ -611,7 +610,8 @@ async fn syncCollection(
             pg(ap.int64(newKey))?;
             await queryOn(
                 connection,
-                if (isAdd) "INSERT INTO eas_items (folder_id, item, version, sync_key) VALUES ($1, $2, $3, $4) ON CONFLICT (folder_id, item) DO UPDATE SET version = EXCLUDED.version, sync_key = EXCLUDED.sync_key, previous = NULL, gone = FALSE" else "UPDATE eas_items SET previous = version, version = $3, sync_key = $4 WHERE folder_id = $1 AND item = $2",
+                if (isAdd) "INSERT INTO eas_items (folder_id, item, version, sync_key) VALUES ($1, $2, $3, $4) ON CONFLICT (folder_id, item) DO UPDATE SET version = EXCLUDED.version, sync_key = EXCLUDED.sync_key, previous = NULL, gone = FALSE"
+                    else "UPDATE eas_items SET previous = version, version = $3, sync_key = $4 WHERE folder_id = $1 AND item = $2",
                 ap,
             )?;
         }
@@ -641,7 +641,7 @@ async fn writeItem(
         var uids = UidSet.create();
         match (uids.add(item)) {
             Ok() => {}
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         }
         var list = MessageList.create();
         match (await mail.store.fetchMessages(s.userId, f.sourceId, uids, false, mut list)) {
@@ -658,7 +658,7 @@ async fn writeItem(
         var hash = Vector<u8>.create();
         match (list.blob(0, mut hash)) {
             Ok() => {}
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         }
         var m = emptyMessage();
         if (!(await loadMessage(borrow mail.store, hash.view(), mut m)?)) {
@@ -702,7 +702,7 @@ async fn clientCommands(
         null => true,
     };
     var list = Vector<usize>.create();
-    mem(doc.children(commands, mut list))?;
+    doc.children(commands, mut list)?;
     for (c in list.view()) {
         let serverId = childValue(doc, c, NS_AIRSYNC, "ServerId");
         let clientId = childValue(doc, c, NS_AIRSYNC, "ClientId");
@@ -713,16 +713,16 @@ async fn clientCommands(
             status: 1,
             item: 0,
         };
-        mem(answer.clientId.append(clientId))?;
+        answer.clientId.append(clientId)?;
         let item = itemOf(collectionId, serverId);
         if (doc.is(c, NS_AIRSYNC, "Fetch")) {
             answer.command = ANSWER_FETCH;
-            mem(answer.serverId.append(serverId))?;
+            answer.serverId.append(serverId)?;
             match (item) {
                 Some(i) => { answer.item = i; }
                 null => { answer.status = 8; }
             }
-            mem(answers.push(answer))?;
+            answers.push(answer)?;
             continue;
         }
         if (doc.is(c, NS_AIRSYNC, "Add")) {
@@ -744,16 +744,16 @@ async fn clientCommands(
                 }
                 null => { answer.status = 4; }
             }
-            mem(answers.push(answer))?;
+            answers.push(answer)?;
             continue;
         }
         let known = match (item) {
             Some(i) => i,
             null => {
                 answer.command = if (doc.is(c, NS_AIRSYNC, "Delete")) ANSWER_DELETE else ANSWER_CHANGE;
-                mem(answer.serverId.append(serverId))?;
+                answer.serverId.append(serverId)?;
                 answer.status = 8;
-                mem(answers.push(answer))?;
+                answers.push(answer)?;
                 continue;
             }
         };
@@ -764,9 +764,9 @@ async fn clientCommands(
                 null => false,
             };
             if (!ok) {
-                mem(answer.serverId.append(serverId))?;
+                answer.serverId.append(serverId)?;
                 answer.status = 8;
-                mem(answers.push(answer))?;
+                answers.push(answer)?;
             }
             continue;
         }
@@ -775,9 +775,9 @@ async fn clientCommands(
             await forgetItem(connection, f.id, known)?;
             if (!ok) {
                 answer.command = ANSWER_DELETE;
-                mem(answer.serverId.append(serverId))?;
+                answer.serverId.append(serverId)?;
                 answer.status = 8;
-                mem(answers.push(answer))?;
+                answers.push(answer)?;
             }
         }
     }
@@ -827,7 +827,7 @@ async fn changeItem(
     var uids = UidSet.create();
     match (uids.add(item)) {
         Ok() => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     var changed = MessageList.create();
     if (change.add != 0 || change.remove != 0) {
@@ -874,7 +874,7 @@ async fn deleteItem(
     var uids = UidSet.create();
     match (uids.add(item)) {
         Ok() => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     let trash = match (await mail.store.specialMailbox(s.userId, "\\Trash")) {
         Ok(t) => t,
@@ -923,8 +923,8 @@ async fn addObject(
         contactFromEas(doc, data, uid.view(), mut text)?;
     }
     var href = String.create();
-    mem(href.append(uid.view()))?;
-    mem(href.append(if (f.kind == KIND_EVENTS) ".ics" else ".vcf"))?;
+    href.append(uid.view())?;
+    href.append(if (f.kind == KIND_EVENTS) ".ics" else ".vcf")?;
     var outcome = PutOutcome.create();
     match (await putObject(
         borrow mail.store,
@@ -993,13 +993,13 @@ fn newUid(into: borrow mut String) -> Result<void, EasFail> {
     var out = Vector<u8>.create();
     for (i in 0..16) {
         if (i == 4 || i == 6 || i == 8 || i == 10) {
-            mem(out.push(0x2d))?;
+            out.push(0x2d)?;
         }
-        mem(out.push(hex[truncate<usize>(random[i] >> 4)]))?;
-        mem(out.push(hex[truncate<usize>(random[i] & 0x0f)]))?;
+        out.push(hex[truncate<usize>(random[i] >> 4)])?;
+        out.push(hex[truncate<usize>(random[i] & 0x0f)])?;
     }
     into.clear();
-    return mem(into.append(StringView.fromUtf8(out.view()) ?? ""));
+    return Ok(into.append(StringView.fromUtf8(out.view()) ?? "")?);
 }
 
 // ---- GetItemEstimate ----
@@ -1014,7 +1014,7 @@ async fn getItemEstimate(mail: borrow SmtpContext, s: borrow Session, body: borr
         return written(w);
     }
     var collections = Vector<usize>.create();
-    mem(doc.findAll(doc.root(), NS_ESTIMATE, "Collection", mut collections))?;
+    doc.findAll(doc.root(), NS_ESTIMATE, "Collection", mut collections)?;
     for (c in collections.view()) {
         // 14.x names the collection on the GetItemEstimate page and its key on AirSync's; 12.x has its own forms.
         let estimateId = childValue(doc, c, NS_ESTIMATE, "CollectionId");
@@ -1059,11 +1059,11 @@ async fn ping(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) ->
     if (body.present) {
         heartbeat = childNumber(doc, doc.root(), NS_PING, "HeartbeatInterval", 0);
         var list = Vector<usize>.create();
-        mem(doc.findAll(doc.root(), NS_PING, "Folder", mut list))?;
+        doc.findAll(doc.root(), NS_PING, "Folder", mut list)?;
         for (f in list.view()) {
             var id = String.create();
-            mem(id.append(childValue(doc, f, NS_PING, "Id")))?;
-            mem(folders.push(id))?;
+            id.append(childValue(doc, f, NS_PING, "Id"))?;
+            folders.push(id)?;
         }
     }
     // A Ping without folders or interval repeats the last one's.
@@ -1081,8 +1081,8 @@ async fn ping(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) ->
         for (part in (saved.text(0, 0) ?? "").split(",")) {
             if (part.length > 0) {
                 var id = String.create();
-                mem(id.append(part))?;
-                mem(folders.push(id))?;
+                id.append(part)?;
+                folders.push(id)?;
             }
         }
     }
@@ -1105,9 +1105,9 @@ async fn ping(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) ->
         var joined = String.create();
         for (i in 0..folders.length) {
             if (i > 0) {
-                mem(joined.append(","))?;
+                joined.append(",")?;
             }
-            mem(joined.append(folders[i].view()))?;
+            joined.append(folders[i].view())?;
         }
         var save = PgParams.create();
         pg(save.int64(s.device))?;
@@ -1129,7 +1129,7 @@ async fn ping(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) ->
             match (await folderState(mail, s.device, folders[i].view())?) {
                 Some(f) => {
                     if (f.syncKey > 0 && await pendingCount(mail, f)? > 0) {
-                        mem(changed.push(i))?;
+                        changed.push(i)?;
                     }
                 }
                 null => {

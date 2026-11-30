@@ -51,8 +51,8 @@ async fn select(
     r: borrow mut CommandReader,
     readOnly: bool,
 ) -> Result<u8, Problem> {
-    let m = parsed(r.mailbox())?;
-    parsed(r.finish())?;
+    let m = r.mailbox()?;
+    r.finish()?;
     // A SELECT deselects first, whether or not it succeeds.
     deselect(s);
     var name = String.create();
@@ -100,7 +100,7 @@ async fn select(
     }
     var out = Vector<u8>.create();
     mem(selectLines(s, firstUnseen, uidNext, mut out))?;
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     return if (readOnly) tagged(s, "OK", "[READ-ONLY] EXAMINE completed") else tagged(
         s,
         "OK",
@@ -195,8 +195,8 @@ async fn createParents(ctx: borrow SmtpContext, userId: i64, name: StringView) -
 }
 
 async fn create(ctx: borrow SmtpContext, s: borrow mut Session, r: borrow mut CommandReader) -> Result<u8, Problem> {
-    let m = parsed(r.mailbox())?;
-    parsed(r.finish())?;
+    let m = r.mailbox()?;
+    r.finish()?;
     if (m.isInbox) {
         return tagged(s, "NO", "[ALREADYEXISTS] INBOX always exists");
     }
@@ -229,8 +229,8 @@ async fn create(ctx: borrow SmtpContext, s: borrow mut Session, r: borrow mut Co
 }
 
 async fn delete(ctx: borrow SmtpContext, s: borrow mut Session, r: borrow mut CommandReader) -> Result<u8, Problem> {
-    let m = parsed(r.mailbox())?;
-    parsed(r.finish())?;
+    let m = r.mailbox()?;
+    r.finish()?;
     if (m.isInbox) {
         return tagged(s, "NO", "[CANNOT] INBOX cannot be deleted");
     }
@@ -258,9 +258,9 @@ async fn delete(ctx: borrow SmtpContext, s: borrow mut Session, r: borrow mut Co
 }
 
 async fn rename(ctx: borrow SmtpContext, s: borrow mut Session, r: borrow mut CommandReader) -> Result<u8, Problem> {
-    let from = parsed(r.mailbox())?;
-    let to = parsed(r.mailbox())?;
-    parsed(r.finish())?;
+    let from = r.mailbox()?;
+    let to = r.mailbox()?;
+    r.finish()?;
     if (to.isInbox) {
         return tagged(s, "NO", "[ALREADYEXISTS] INBOX always exists");
     }
@@ -323,8 +323,8 @@ async fn subscribe(
     r: borrow mut CommandReader,
     on: bool,
 ) -> Result<u8, Problem> {
-    let m = parsed(r.mailbox())?;
-    parsed(r.finish())?;
+    let m = r.mailbox()?;
+    r.finish()?;
     var name = String.create();
     if (!nameOf(r, m, mut name)?) {
         return tagged(s, "NO", "[NONEXISTENT] No such mailbox");
@@ -351,15 +351,15 @@ async fn list(
     r: borrow mut CommandReader,
     lsub: bool,
 ) -> Result<u8, Problem> {
-    let reference = parsed(r.astring())?;
-    let pattern = parsed(r.listMailbox())?;
-    parsed(r.finish())?;
+    let reference = r.astring()?;
+    let pattern = r.listMailbox()?;
+    r.finish()?;
     let done = if (lsub) "LSUB completed" else "LIST completed";
     var out = Vector<u8>.create();
     if (r.text(pattern).length == 0) {
         // The hierarchy delimiter and the root of the reference (RFC 3501 §6.3.8).
         if (!lsub) {
-            io(wire.send("* LIST (\\Noselect) \"/\" \"\"\r\n".bytes()))?;
+            wire.send("* LIST (\\Noselect) \"/\" \"\"\r\n".bytes())?;
         }
         return tagged(s, "OK", done);
     }
@@ -372,7 +372,7 @@ async fn list(
         Err(_) => { return unavailable(s); }
     }
     mem(listLines(boxes, full.view(), lsub, mut out))?;
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     return tagged(s, "OK", done);
 }
 
@@ -463,8 +463,8 @@ fn listLines(
 }
 
 async fn namespaces(wire: borrow mut Wire, s: borrow mut Session, r: borrow mut CommandReader) -> Result<u8, Problem> {
-    parsed(r.finish())?;
-    io(wire.send("* NAMESPACE ((\"\" \"/\")) NIL NIL\r\n".bytes()))?;
+    r.finish()?;
+    wire.send("* NAMESPACE ((\"\" \"/\")) NIL NIL\r\n".bytes())?;
     return tagged(s, "OK", "NAMESPACE completed");
 }
 
@@ -476,10 +476,10 @@ async fn status(
     s: borrow mut Session,
     r: borrow mut CommandReader,
 ) -> Result<u8, Problem> {
-    let m = parsed(r.mailbox())?;
+    let m = r.mailbox()?;
     var items = Vector<StatusItem>.create();
-    parsed(r.statusItems(mut items))?;
-    parsed(r.finish())?;
+    r.statusItems(mut items)?;
+    r.finish()?;
     var name = String.create();
     if (!nameOf(r, m, mut name)?) {
         return tagged(s, "NO", "[NONEXISTENT] No such mailbox");
@@ -492,7 +492,7 @@ async fn status(
     }
     var out = Vector<u8>.create();
     mem(statusLine(boxes, name.view().bytes(), items, mut out))?;
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     return tagged(s, "OK", "STATUS completed");
 }
 
@@ -577,10 +577,10 @@ async fn append(
     s: borrow mut Session,
     r: borrow mut CommandReader,
 ) -> Result<u8, Problem> {
-    let m = parsed(r.mailbox())?;
+    let m = r.mailbox()?;
     var flags = Vector<Flag>.create();
-    let args = parsed(r.appendArgs(mut flags))?;
-    parsed(r.finish())?;
+    let args = r.appendArgs(mut flags)?;
+    r.finish()?;
     var bits: u16 = 0;
     var keywords = String.create();
     if (!mem(storedFlags(r, flags, mut bits, mut keywords))?) {
@@ -638,7 +638,7 @@ async fn append(
         Ok() => {}
         Err(_) => {
             await Async.blocking(() => w.discard());
-            return Err(Problem.Wire(WireError.OutOfMemory));
+            return Err(Problem.Wire(WireError.OutOfMemory(AllocError.OutOfMemory)));
         }
     }
     var d = Delivery.to(s.userId, boxes.id(0), args.internalDate ?? Clock.unixMillis());
@@ -691,14 +691,14 @@ async fn streamMessage(
     } else {
         s.literalPending = false;
         if (s.literalSync) {
-            io(wire.send("+ Ready for literal data\r\n".bytes()))?;
+            wire.send("+ Ready for literal data\r\n".bytes())?;
         }
         var chunk = Vector<u8>.create();
         var left = s.literalSize;
         while (left > 0) {
             let take = if (left > (APPEND_CHUNK as u64)) APPEND_CHUNK else truncate<usize>(left);
             chunk.clear();
-            io(await wire.readExact(take, mut chunk, LITERAL_TIMEOUT))?;
+            await wire.readExact(take, mut chunk, LITERAL_TIMEOUT)?;
             left -= take as u64;
             if (!stored) {
                 continue; // a disk error: read on, so the session stays in step
@@ -716,7 +716,7 @@ async fn streamMessage(
         match (await wire.readLineWithin(mut line, MAX_LINE, LITERAL_TIMEOUT)) {
             Ok() => {}
             Err(WireError.TooLong) => {
-                io(wire.send("* BYE Command line too long\r\n".bytes()))?;
+                wire.send("* BYE Command line too long\r\n".bytes())?;
                 s.tail.clear();
                 return Ok(STREAM_ENDED);
             }
@@ -726,7 +726,7 @@ async fn streamMessage(
             tagged(s, "BAD", describeError(ParseError.ExtraArguments))?;
             match (trailingLiteral(line.view())) {
                 Some(t) => {
-                    if (io(await skipLiterals(wire, s, mut line, t))? == READ_CLOSE) {
+                    if (await skipLiterals(wire, s, mut line, t)? == READ_CLOSE) {
                         return Ok(STREAM_ENDED);
                     }
                 }

@@ -27,13 +27,13 @@ async fn freshDatabase(port: u16, name: StringView) -> Result<void, StoreError> 
         Err(e) => { return Err(StoreError.Db(e)); }
     };
     var sql = String.create();
-    grown(sql.append("DROP DATABASE IF EXISTS "))?;
-    grown(sql.append(name))?;
-    grown(sql.append(" WITH (FORCE)"))?;
+    sql.append("DROP DATABASE IF EXISTS ")?;
+    sql.append(name)?;
+    sql.append(" WITH (FORCE)")?;
     await batchOn(mut admin, sql.view())?;
     sql.clear();
-    grown(sql.append("CREATE DATABASE "))?;
-    grown(sql.append(name))?;
+    sql.append("CREATE DATABASE ")?;
+    sql.append(name)?;
     await batchOn(mut admin, sql.view())?;
     return Ok();
 }
@@ -90,7 +90,7 @@ async fn deliverText(
 ) -> Result<Delivered, StoreError> {
     var content = await blob(store, text)?;
     var targets = Vector<Delivery>.create();
-    grown(targets.push(Delivery.to(userId, mailboxId, 1700000000000)))?;
+    targets.push(Delivery.to(userId, mailboxId, 1700000000000))?;
     var done = Vector<Delivered>.create();
     await store.deliver(mut content, targets, mut done)?;
     return Ok(done[0]);
@@ -180,54 +180,54 @@ async fn addressScenario(port: u16, root: StringView, checks: borrow mut Vector<
 
     var r = Recipient.create();
     await store.resolve("alice@example.org", mut r)?;
-    grown(checks.push(r.isUser() && r.userId == alice && r.address.view() == "alice@example.org"))?;
+    checks.push(r.isUser() && r.userId == alice && r.address.view() == "alice@example.org")?;
     await store.resolve("ALICE@Example.Net", mut r)?;
-    grown(checks.push(r.isUser() && r.userId == alice))?;
+    checks.push(r.isUser() && r.userId == alice)?;
     await store.resolve("info@example.net", mut r)?;
-    grown(checks.push(r.isUser() && r.userId == alice))?;
+    checks.push(r.isUser() && r.userId == alice)?;
     await store.resolve("ext@example.org", mut r)?;
-    grown(checks.push(r.isRemote() && r.address.view() == "someone@remote.test"))?;
+    checks.push(r.isRemote() && r.address.view() == "someone@remote.test")?;
     await store.resolve("nobody@example.org", mut r)?;
-    grown(checks.push(r.isUnknownUser()))?;
+    checks.push(r.isUnknownUser())?;
     await store.setCatchall(domain, "bob@example.org")?;
     await store.resolve("nobody@example.org", mut r)?;
-    grown(checks.push(r.isUser() && r.userId == bob))?;
+    checks.push(r.isUser() && r.userId == bob)?;
     await store.setCatchall(domain, null)?;
     await store.resolve("nobody@example.org", mut r)?;
-    grown(checks.push(r.isUnknownUser()))?;
+    checks.push(r.isUnknownUser())?;
     await store.resolve("x@elsewhere.test", mut r)?;
-    grown(checks.push(r.isNotLocal()))?;
+    checks.push(r.isNotLocal())?;
     await store.resolve("not-an-address", mut r)?;
-    grown(checks.push(r.isNotLocal()))?;
+    checks.push(r.isNotLocal())?;
 
     let duplicate = await store.createUser("alice@EXAMPLE.org", "x", null);
-    grown(checks.push(match (duplicate) {
+    checks.push(match (duplicate) {
         Err(StoreError.Exists) => true,
         _ => false,
-    }))?;
+    })?;
     let foreign = await store.createUser("carol@elsewhere.test", "x", null);
-    grown(checks.push(match (foreign) {
+    checks.push(match (foreign) {
         Err(StoreError.NotFound) => true,
         _ => false,
-    }))?;
+    })?;
 
     var login = LoginRecord.create();
-    grown(checks.push(await store.findLogin("ALICE@example.org", mut login)?))?;
-    grown(checks.push(login.userId == alice && login.passwordHash.view() == "$2b$10$hash" && login.active))?;
-    grown(checks.push(!(await store.findLogin("ghost@example.org", mut login)?)))?;
+    checks.push(await store.findLogin("ALICE@example.org", mut login)?)?;
+    checks.push(login.userId == alice && login.passwordHash.view() == "$2b$10$hash" && login.active)?;
+    checks.push(!(await store.findLogin("ghost@example.org", mut login)?))?;
 
     var boxes = MailboxList.create();
     await store.mailboxes(alice, mut boxes)?;
-    grown(checks.push(boxes.count() == 6 && boxes.name(2) == "INBOX"))?; // Archive, Drafts, INBOX, …
+    checks.push(boxes.count() == 6 && boxes.name(2) == "INBOX")?; // Archive, Drafts, INBOX, …
     var junk = false;
     for (i in 0..boxes.count()) {
         if (boxes.name(i) == "Junk") {
             junk = boxes.specialUse(i) == "\\Junk";
         }
     }
-    grown(checks.push(junk))?;
+    checks.push(junk)?;
     let quota = await store.quota(bob)?;
-    grown(checks.push(quota[0] == 1000 && quota[1] == 0))?;
+    checks.push(quota[0] == 1000 && quota[1] == 0)?;
     return Ok();
 }
 
@@ -254,42 +254,42 @@ async fn mailboxScenario(port: u16, root: StringView, checks: borrow mut Vector<
     await store.createMailbox(alice, "Work/2026", "")?;
     await store.createMailbox(alice, "Workshop", "")?;
     let again = await store.createMailbox(alice, "Work", "");
-    grown(checks.push(match (again) {
+    checks.push(match (again) {
         Err(StoreError.Exists) => true,
         _ => false,
-    }))?;
+    })?;
     let bad = await store.createMailbox(alice, "a//b", "");
-    grown(checks.push(match (bad) {
+    checks.push(match (bad) {
         Err(StoreError.Invalid) => true,
         _ => false,
-    }))?;
+    })?;
     await store.renameMailbox(alice, "Work", "Projects")?;
     var boxes = MailboxList.create();
-    grown(checks.push(await store.findMailbox(alice, "Projects/2026", mut boxes)?))?;
-    grown(checks.push(await store.findMailbox(alice, "Workshop", mut boxes)?))?; // not under Work/
-    grown(checks.push(!(await store.findMailbox(alice, "Work", mut boxes)?)))?;
+    checks.push(await store.findMailbox(alice, "Projects/2026", mut boxes)?)?;
+    checks.push(await store.findMailbox(alice, "Workshop", mut boxes)?)?; // not under Work/
+    checks.push(!(await store.findMailbox(alice, "Work", mut boxes)?))?;
     let inbox = await store.renameMailbox(alice, "INBOX", "Old");
-    grown(checks.push(match (inbox) {
+    checks.push(match (inbox) {
         Err(StoreError.Invalid) => true,
         _ => false,
-    }))?;
+    })?;
     // Bob cannot touch Alice's mailbox.
     let theirs = await store.deleteMailbox(bob, work);
-    grown(checks.push(match (theirs) {
+    checks.push(match (theirs) {
         Err(StoreError.NotFound) => true,
         _ => false,
-    }))?;
+    })?;
     let inboxId = await mailbox(store, alice, "INBOX", mut boxes)?;
     let inboxDelete = await store.deleteMailbox(alice, inboxId);
-    grown(checks.push(match (inboxDelete) {
+    checks.push(match (inboxDelete) {
         Err(StoreError.NotFound) => true,
         _ => false,
-    }))?;
+    })?;
     await store.subscribe(alice, work, false)?;
     await store.findMailbox(alice, "Projects", mut boxes)?;
-    grown(checks.push(!boxes.subscribed(0)))?;
+    checks.push(!boxes.subscribed(0))?;
     await store.deleteMailbox(alice, work)?;
-    grown(checks.push(!(await store.findMailbox(alice, "Projects", mut boxes)?)))?;
+    checks.push(!(await store.findMailbox(alice, "Projects", mut boxes)?))?;
     return Ok();
 }
 
@@ -321,60 +321,58 @@ async fn deliveryScenario(port: u16, root: StringView, checks: borrow mut Vector
     let text = "From: x@remote.test\r\nSubject: hello\r\n\r\nbody\r\n";
     var content = await blob(store, text)?;
     var targets = Vector<Delivery>.create();
-    grown(targets.push(Delivery.to(alice, aliceInbox, 1700000000123)))?;
+    targets.push(Delivery.to(alice, aliceInbox, 1700000000123))?;
     var archived = Delivery.to(alice, aliceArchive, 1700000000123);
     archived.flags = FLAG_SEEN;
-    grown(archived.keywords.append("$Forwarded work"))?;
-    grown(archived.meta.extend("part-index".bytes()))?;
-    grown(targets.push(archived))?;
-    grown(targets.push(Delivery.to(bob, bobInbox, 1700000000123)))?;
+    archived.keywords.append("$Forwarded work")?;
+    archived.meta.extend("part-index".bytes())?;
+    targets.push(archived)?;
+    targets.push(Delivery.to(bob, bobInbox, 1700000000123))?;
     var done = Vector<Delivered>.create();
     await store.deliver(mut content, targets, mut done)?;
-    grown(checks.push(done.length == 3 && done[0].uid == 1 && done[1].uid == 1 && done[2].uid == 1))?;
-    grown(checks.push(await count(store, "SELECT refs FROM blobs")? == 3))?;
+    checks.push(done.length == 3 && done[0].uid == 1 && done[1].uid == 1 && done[2].uid == 1)?;
+    checks.push(await count(store, "SELECT refs FROM blobs")? == 3)?;
 
     await store.findMailbox(alice, "INBOX", mut boxes)?;
     let size = truncate<i64>(text.length);
-    grown(
-        checks.push(boxes.messages(0) == 1 && boxes.unseen(0) == 1 && boxes.size(0) == size && boxes.uidNext(0) == 2),
-    )?;
+        checks.push(boxes.messages(0) == 1 && boxes.unseen(0) == 1 && boxes.size(0) == size && boxes.uidNext(0) == 2)?;
     await store.findMailbox(alice, "Archive", mut boxes)?;
-    grown(checks.push(boxes.messages(0) == 1 && boxes.unseen(0) == 0))?;
-    grown(checks.push((await store.quota(alice)?)[1] == 2 * size))?;
+    checks.push(boxes.messages(0) == 1 && boxes.unseen(0) == 0)?;
+    checks.push((await store.quota(alice)?)[1] == 2 * size)?;
 
     var list = MessageList.create();
     await store.messages(alice, aliceArchive, 0, mut list)?;
-    grown(checks.push(list.count() == 1 && list.flags(0) == FLAG_SEEN && list.keywords(0) == "$Forwarded work"))?;
-    grown(checks.push(list.internalDate(0) == 1700000000123 && list.size(0) == size))?;
+    checks.push(list.count() == 1 && list.flags(0) == FLAG_SEEN && list.keywords(0) == "$Forwarded work")?;
+    checks.push(list.internalDate(0) == 1700000000123 && list.size(0) == size)?;
     var hash = Vector<u8>.create();
     list.blob(0, mut hash)?;
-    grown(checks.push(hash.length == HASH_LENGTH))?;
+    checks.push(hash.length == HASH_LENGTH)?;
     var meta = Vector<u8>.create();
-    grown(checks.push(await store.messageMeta(alice, aliceArchive, 1, mut meta)?))?;
-    grown(checks.push(meta.view().startsWith("part-index".bytes()) && meta.length == 10))?;
+    checks.push(await store.messageMeta(alice, aliceArchive, 1, mut meta)?)?;
+    checks.push(meta.view().startsWith("part-index".bytes()) && meta.length == 10)?;
 
     // The content is on disk under its hash.
     let blobs = store.blobs();
     let key = hash.view();
     let read: Result<Vector<u8>, StoreError> = await Async.blocking(() => contentOf(blobs, key));
     let back = read?;
-    grown(checks.push(back.length == text.length && back.view().startsWith(text.bytes())))?;
+    checks.push(back.length == text.length && back.view().startsWith(text.bytes()))?;
 
     // Bob's id with Alice's mailbox: nothing is delivered, not even to Bob's own INBOX in the same call.
     var again = await blob(store, "Subject: second\r\n\r\n")?;
     targets.clear();
-    grown(targets.push(Delivery.to(bob, bobInbox, 1700000000999)))?;
-    grown(targets.push(Delivery.to(bob, aliceInbox, 1700000000999)))?;
+    targets.push(Delivery.to(bob, bobInbox, 1700000000999))?;
+    targets.push(Delivery.to(bob, aliceInbox, 1700000000999))?;
     let refused = await store.deliver(mut again, targets, mut done);
-    grown(checks.push(match (refused) {
+    checks.push(match (refused) {
         Err(StoreError.NotFound) => done.length == 0,
         _ => false,
-    }))?;
+    })?;
     await store.findMailbox(bob, "INBOX", mut boxes)?;
-    grown(checks.push(boxes.messages(0) == 1 && boxes.uidNext(0) == 2))?;
+    checks.push(boxes.messages(0) == 1 && boxes.uidNext(0) == 2)?;
 
     let next = await deliverText(store, alice, aliceInbox, "Subject: third\r\n\r\n")?;
-    grown(checks.push(next.uid == 2 && next.modseq > 1))?;
+    checks.push(next.uid == 2 && next.modseq > 1)?;
     return Ok();
 }
 
@@ -391,7 +389,7 @@ fn contentOf(blobs: borrow BlobStore, hash: Slice<u8>) -> Result<Vector<u8>, Sto
         if (n == 0) {
             return Ok(out);
         }
-        grown(out.extend(buffer[0..n]))?;
+        out.extend(buffer[0..n])?;
         offset += n as u64;
     }
 }
@@ -419,8 +417,8 @@ async fn flagsScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     for (i in 0..4) {
         await deliverText(store, alice, inbox, if (i == 3) "Subject: same\r\n\r\n" else "Subject: same\r\n\r\n")?;
     }
-    grown(checks.push(await count(store, "SELECT count(*) FROM blobs")? == 1))?; // identical content, one blob
-    grown(checks.push(await count(store, "SELECT refs FROM blobs")? == 4))?;
+    checks.push(await count(store, "SELECT count(*) FROM blobs")? == 1)?; // identical content, one blob
+    checks.push(await count(store, "SELECT refs FROM blobs")? == 4)?;
 
     var uids = UidSet.create();
     uids.addRange(1, 2)?;
@@ -428,26 +426,26 @@ async fn flagsScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     change.add = FLAG_SEEN | FLAG_FLAGGED;
     var changed = MessageList.create();
     await store.setFlags(alice, inbox, uids, change, mut changed)?;
-    grown(checks.push(changed.count() == 2 && changed.flags(0) == (FLAG_SEEN | FLAG_FLAGGED)))?;
+    checks.push(changed.count() == 2 && changed.flags(0) == (FLAG_SEEN | FLAG_FLAGGED))?;
     let firstModseq = changed.modseq(0);
     await store.setFlags(alice, inbox, uids, change, mut changed)?;
-    grown(checks.push(changed.count() == 0))?; // nothing new to set
+    checks.push(changed.count() == 0)?; // nothing new to set
     await store.findMailbox(alice, "INBOX", mut boxes)?;
-    grown(checks.push(boxes.unseen(0) == 2 && boxes.highestModseq(0) == firstModseq))?;
+    checks.push(boxes.unseen(0) == 2 && boxes.highestModseq(0) == firstModseq)?;
 
     change = FlagChange.create();
-    grown(change.addKeywords.append("work $Junk work"))?;
+    change.addKeywords.append("work $Junk work")?;
     change.remove = FLAG_FLAGGED;
     await store.setFlags(alice, inbox, uids, change, mut changed)?;
-    grown(checks.push(changed.count() == 2 && changed.keywords(0) == "$Junk work" && changed.flags(0) == FLAG_SEEN))?;
-    grown(checks.push(changed.modseq(0) > firstModseq))?;
+    checks.push(changed.count() == 2 && changed.keywords(0) == "$Junk work" && changed.flags(0) == FLAG_SEEN)?;
+    checks.push(changed.modseq(0) > firstModseq)?;
 
     // UNCHANGEDSINCE an old modseq changes nothing.
     change = FlagChange.create();
     change.add = FLAG_ANSWERED;
     change.unchangedSince = firstModseq;
     await store.setFlags(alice, inbox, uids, change, mut changed)?;
-    grown(checks.push(changed.count() == 0))?;
+    checks.push(changed.count() == 0)?;
 
     // FLAGS replaces flags and keywords; unseen goes back up.
     change = FlagChange.create();
@@ -457,21 +455,21 @@ async fn flagsScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     uids.add(2)?;
     uids.add(4)?;
     await store.setFlags(alice, inbox, uids, change, mut changed)?;
-    grown(checks.push(changed.count() == 2 && changed.flags(0) == FLAG_DELETED && changed.keywords(0) == ""))?;
+    checks.push(changed.count() == 2 && changed.flags(0) == FLAG_DELETED && changed.keywords(0) == "")?;
     await store.findMailbox(alice, "INBOX", mut boxes)?;
-    grown(checks.push(boxes.unseen(0) == 3))?;
+    checks.push(boxes.unseen(0) == 3)?;
 
     // UID EXPUNGE 4 only, then EXPUNGE the rest.
     var gone = Vector<i64>.create();
     uids.clear();
     uids.add(4)?;
     await store.expungeUids(alice, inbox, uids, mut gone)?;
-    grown(checks.push(gone.length == 1 && gone[0] == 4))?;
+    checks.push(gone.length == 1 && gone[0] == 4)?;
     await store.expunge(alice, inbox, mut gone)?;
-    grown(checks.push(gone.length == 1 && gone[0] == 2))?;
+    checks.push(gone.length == 1 && gone[0] == 2)?;
     await store.findMailbox(alice, "INBOX", mut boxes)?;
-    grown(checks.push(boxes.messages(0) == 2 && boxes.unseen(0) == 1))?;
-    grown(checks.push(await count(store, "SELECT refs FROM blobs")? == 2))?;
+    checks.push(boxes.messages(0) == 2 && boxes.unseen(0) == 1)?;
+    checks.push(await count(store, "SELECT refs FROM blobs")? == 2)?;
 
     // COPY 1,3 to Archive; MOVE 1 to Trash.
     uids.clear();
@@ -479,24 +477,24 @@ async fn flagsScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     var copied = CopyResult.create();
     await store.copy(alice, inbox, archive, uids, false, mut copied)?;
     await store.findMailbox(alice, "Archive", mut boxes)?;
-    grown(checks.push(copied.source.length == 2 && copied.source[0] == 1 && copied.source[1] == 3))?;
-    grown(checks.push(copied.target[0] == 1 && copied.target[1] == 2 && copied.uidValidity == boxes.uidValidity(0)))?;
-    grown(checks.push(boxes.messages(0) == 2 && boxes.unseen(0) == 1 && boxes.uidNext(0) == 3))?;
+    checks.push(copied.source.length == 2 && copied.source[0] == 1 && copied.source[1] == 3)?;
+    checks.push(copied.target[0] == 1 && copied.target[1] == 2 && copied.uidValidity == boxes.uidValidity(0))?;
+    checks.push(boxes.messages(0) == 2 && boxes.unseen(0) == 1 && boxes.uidNext(0) == 3)?;
     uids.clear();
     uids.add(1)?;
     await store.copy(alice, inbox, trash, uids, true, mut copied)?;
-    grown(checks.push(copied.source.length == 1 && copied.target[0] == 1))?;
+    checks.push(copied.source.length == 1 && copied.target[0] == 1)?;
     await store.findMailbox(alice, "INBOX", mut boxes)?;
-    grown(checks.push(boxes.messages(0) == 1))?;
+    checks.push(boxes.messages(0) == 1)?;
     var list = MessageList.create();
     await store.messages(alice, inbox, 0, mut list)?;
-    grown(checks.push(list.count() == 1 && list.uid(0) == 3))?;
-    grown(checks.push(await count(store, "SELECT refs FROM blobs")? == 4))?; // inbox 3, archive 1 and 3, trash 1
+    checks.push(list.count() == 1 && list.uid(0) == 3)?;
+    checks.push(await count(store, "SELECT refs FROM blobs")? == 4)?; // inbox 3, archive 1 and 3, trash 1
     let size = truncate<i64>("Subject: same\r\n\r\n".length);
-    grown(checks.push((await store.quota(alice)?)[1] == 4 * size))?;
+    checks.push((await store.quota(alice)?)[1] == 4 * size)?;
     // CONDSTORE: only what changed after the copy.
     await store.messages(alice, trash, boxes.highestModseq(0), mut list)?;
-    grown(checks.push(list.count() == 0))?;
+    checks.push(list.count() == 0)?;
     return Ok();
 }
 
@@ -524,10 +522,10 @@ async fn fetchScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
         var content = await blob(store, if (i == 2) "Subject: three\r\n\r\n" else "Subject: other\r\n\r\n")?;
         var target = Delivery.to(alice, inbox, 1700000000000 + truncate<i64>(i));
         if (i == 2) {
-            grown(target.meta.extend("part-index".bytes()))?;
+            target.meta.extend("part-index".bytes())?;
         }
         var targets = Vector<Delivery>.create();
-        grown(targets.push(target))?;
+        targets.push(target)?;
         var done = Vector<Delivered>.create();
         await store.deliver(mut content, targets, mut done)?;
     }
@@ -540,13 +538,13 @@ async fn fetchScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     uids.add(9)?;
     var list = MessageList.create();
     await store.fetchMessages(alice, inbox, uids, false, mut list)?;
-    grown(checks.push(list.count() == 3 && list.uid(0) == 2 && list.uid(1) == 3 && list.uid(2) == 5))?;
+    checks.push(list.count() == 3 && list.uid(0) == 2 && list.uid(1) == 3 && list.uid(2) == 5)?;
     var meta = Vector<u8>.create();
-    grown(checks.push(!(list.meta(1, mut meta)?) && meta.length == 0))?;
-    grown(checks.push(list.internalDate(1) == 1700000000002 && list.size(1) == 18 && list.flags(1) == 0))?;
+    checks.push(!(list.meta(1, mut meta)?) && meta.length == 0)?;
+    checks.push(list.internalDate(1) == 1700000000002 && list.size(1) == 18 && list.flags(1) == 0)?;
     var hash = Vector<u8>.create();
     list.blob(1, mut hash)?;
-    grown(checks.push(hash.length == 32))?;
+    checks.push(hash.length == 32)?;
 
     // 1:* with meta, in uid order whatever the order given.
     uids.clear();
@@ -557,23 +555,23 @@ async fn fetchScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     for (i in 0..list.count()) {
         ordered = ordered && list.uid(i) == truncate<i64>(i + 1) && list.modseq(i) > 0;
     }
-    grown(checks.push(ordered))?;
-    grown(checks.push(list.meta(2, mut meta)? && meta.view() == "part-index".bytes()))?;
-    grown(checks.push(!(list.meta(0, mut meta)?)))?;
+    checks.push(ordered)?;
+    checks.push(list.meta(2, mut meta)? && meta.view() == "part-index".bytes())?;
+    checks.push(!(list.meta(0, mut meta)?))?;
 
     // Nothing for an empty set, or for another user.
     uids.clear();
     await store.fetchMessages(alice, inbox, uids, true, mut list)?;
-    grown(checks.push(list.count() == 0))?;
+    checks.push(list.count() == 0)?;
     uids.addRange(1, 5)?;
     await store.fetchMessages(bob, inbox, uids, true, mut list)?;
-    grown(checks.push(list.count() == 0))?;
+    checks.push(list.count() == 0)?;
 
     // A mailbox by id, the user's only.
-    grown(checks.push(await store.mailboxById(alice, inbox, mut boxes)?))?;
-    grown(checks.push(boxes.name(0) == "INBOX" && boxes.messages(0) == 5 && boxes.uidNext(0) == 6))?;
-    grown(checks.push(boxes.uidValidity(0) > 0 && boxes.unseen(0) == 5))?;
-    grown(checks.push(!(await store.mailboxById(bob, inbox, mut boxes)?)))?;
+    checks.push(await store.mailboxById(alice, inbox, mut boxes)?)?;
+    checks.push(boxes.name(0) == "INBOX" && boxes.messages(0) == 5 && boxes.uidNext(0) == 6)?;
+    checks.push(boxes.uidValidity(0) > 0 && boxes.unseen(0) == 5)?;
+    checks.push(!(await store.mailboxById(bob, inbox, mut boxes)?))?;
     return Ok();
 }
 
@@ -606,7 +604,7 @@ async fn collectScenario(port: u16, root: StringView, checks: borrow mut Vector<
     list.blob(0, mut hash)?;
 
     // Referenced blobs are kept.
-    grown(checks.push(await store.collectBlobs(0, 100)? == 0))?;
+    checks.push(await store.collectBlobs(0, 100)? == 0)?;
     var uids = UidSet.create();
     uids.add(1)?;
     var change = FlagChange.create();
@@ -615,20 +613,20 @@ async fn collectScenario(port: u16, root: StringView, checks: borrow mut Vector<
     var gone = Vector<i64>.create();
     await store.expunge(alice, inbox, mut gone)?;
     // Released, but within the grace period.
-    grown(checks.push(await store.collectBlobs(3600, 100)? == 0))?;
-    grown(checks.push(await store.collectBlobs(0, 100)? == 1))?;
+    checks.push(await store.collectBlobs(3600, 100)? == 0)?;
+    checks.push(await store.collectBlobs(0, 100)? == 1)?;
     let blobs = store.blobs();
     let key = hash.view();
     let opened: Result<Vector<u8>, StoreError> = await Async.blocking(() => contentOf(blobs, key));
-    grown(checks.push(match (opened) {
+    checks.push(match (opened) {
         Err(StoreError.File(_)) => true,
         _ => false,
-    }))?;
+    })?;
     // Deleting a mailbox releases its messages' blobs through the cascade.
     await store.deleteMailbox(alice, work)?;
-    grown(checks.push(await store.collectBlobs(0, 100)? == 1))?;
-    grown(checks.push(await count(store, "SELECT count(*) FROM blobs")? == 0))?;
-    grown(checks.push((await store.quota(alice)?)[1] == 0))?;
+    checks.push(await store.collectBlobs(0, 100)? == 1)?;
+    checks.push(await count(store, "SELECT count(*) FROM blobs")? == 0)?;
+    checks.push((await store.quota(alice)?)[1] == 0)?;
     return Ok();
 }
 
@@ -660,7 +658,7 @@ async fn concurrencyScenario(port: u16, root: StringView, seen: borrow mut [i64;
     let alice = await store.createUser("alice@example.org", "h", null)?;
     var boxes = MailboxList.create();
     let inbox = await mailbox(store, alice, "INBOX", mut boxes)?;
-    await Async.scope(StoreError.OutOfMemory, (s) => {
+    await Async.scope(StoreError.OutOfMemory(AllocError.OutOfMemory), (s) => {
         for (k in 0..8) {
             let n = truncate<usize>(k);
             s.spawnSend(async () => await deliverMany(store, alice, inbox, n));
@@ -699,35 +697,35 @@ async fn queueScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     await store.resolve("Alice@example.org", mut to)?;
     var boxes = MailboxList.create();
     let inbox = await mailbox(store, alice, "INBOX", mut boxes)?;
-    grown(checks.push(to.isUser() && to.inboxId == inbox && to.quota == 5000 && to.used == 0))?;
-    grown(checks.push(!to.overQuota(5000) && to.overQuota(5001)))?;
+    checks.push(to.isUser() && to.inboxId == inbox && to.quota == 5000 && to.used == 0)?;
+    checks.push(!to.overQuota(5000) && to.overQuota(5001))?;
     let sent = await store.specialMailbox(alice, "\\Sent")?;
-    grown(checks.push(match (sent) {
+    checks.push(match (sent) {
         Some(_) => true,
         null => false,
-    }))?;
+    })?;
     // A submitted message: a copy in Sent, and queued for two remote recipients, sharing one blob.
     var content = await blob(store, "Subject: out\r\n\r\nhello\r\n")?;
     var targets = Vector<Delivery>.create();
     var copy = Delivery.to(alice, orElse(sent, 0), 1700000000000);
     copy.flags = FLAG_SEEN;
-    grown(targets.push(copy))?;
+    targets.push(copy)?;
     var outbound = Outbound.create();
-    grown(outbound.sender.append("alice@example.org"))?;
+    outbound.sender.append("alice@example.org")?;
     var r1 = String.create();
-    grown(r1.append("bob@remote.test"))?;
-    grown(outbound.recipients.push(r1))?;
+    r1.append("bob@remote.test")?;
+    outbound.recipients.push(r1)?;
     var r2 = String.create();
-    grown(r2.append("carol@remote.test"))?;
-    grown(outbound.recipients.push(r2))?;
+    r2.append("carol@remote.test")?;
+    outbound.recipients.push(r2)?;
     outbound.userId = alice;
     var done = Vector<Delivered>.create();
     let id = await store.accept(mut content, targets, outbound, mut done)?;
-    grown(checks.push(id > 0 && done.length == 1))?;
-    grown(checks.push(await count(store, "SELECT refs FROM blobs")? == 2))?;
-    grown(checks.push(await count(store, "SELECT cardinality(recipients) FROM queue")? == 2))?;
+    checks.push(id > 0 && done.length == 1)?;
+    checks.push(await count(store, "SELECT refs FROM blobs")? == 2)?;
+    checks.push(await count(store, "SELECT cardinality(recipients) FROM queue")? == 2)?;
     await store.resolve("alice@example.org", mut to)?;
-    grown(checks.push(to.used == 23))?; // the Sent copy counts toward the quota
+    checks.push(to.used == 23)?; // the Sent copy counts toward the quota
     return Ok();
 }
 
@@ -750,40 +748,40 @@ async fn guardScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     for (n in 0..9) {
         blocked = await store.authFailed("192.0.2.1", "Alice@Example.org")?;
     }
-    grown(checks.push(!blocked && !(await store.authBlocked("192.0.2.1")?)))?;
-    grown(checks.push(await store.authFailed("192.0.2.1", "alice@example.org")?))?;
-    grown(checks.push(await store.authBlocked("192.0.2.1")?))?;
+    checks.push(!blocked && !(await store.authBlocked("192.0.2.1")?))?;
+    checks.push(await store.authFailed("192.0.2.1", "alice@example.org")?)?;
+    checks.push(await store.authBlocked("192.0.2.1")?)?;
     // A good login does not lift a block.
     await store.authSucceeded("192.0.2.1")?;
-    grown(checks.push(await store.authBlocked("192.0.2.1")?))?;
+    checks.push(await store.authBlocked("192.0.2.1")?)?;
     // A good login clears an address's count below the threshold.
     for (n in 0..9) {
         let _ = await store.authFailed("192.0.2.2", "")?;
     }
     await store.authSucceeded("192.0.2.2")?;
-    grown(checks.push(!(await store.authFailed("192.0.2.2", "")?)))?;
+    checks.push(!(await store.authFailed("192.0.2.2", "")?))?;
     // 30 failures against one login from many addresses: the 30th address is blocked (alice already has 10, the
     // name counted case-insensitively), the user is not.
     var tripped: usize = 0;
     var i: usize = 0;
     while (i < 25) {
         var key = String.create();
-        grown(key.append("198.51.100."))?;
+        key.append("198.51.100.")?;
         appendNumber(mut key, i);
         if (await store.authFailed(key.view(), "ALICE@example.org")?) {
             tripped += 1;
         }
         i += 1;
     }
-    grown(checks.push(tripped == 6))?; // failures 30 to 35
+    checks.push(tripped == 6)?; // failures 30 to 35
     // Blocks by hand, for good, and lifted.
     await store.blockAddress("2001:db8::/64", null)?;
-    grown(checks.push(await store.authBlocked("2001:db8::/64")?))?;
+    checks.push(await store.authBlocked("2001:db8::/64")?)?;
     await store.unblockAddress("2001:db8::/64")?;
-    grown(checks.push(!(await store.authBlocked("2001:db8::/64")?)))?;
+    checks.push(!(await store.authBlocked("2001:db8::/64")?))?;
     await store.blockAddress("203.0.113.9", 1)?;
-    grown(checks.push(await store.authBlocked("203.0.113.9")?))?;
-    grown(checks.push(await store.forgetAuthFailures()? == 0))?; // nothing is old yet
+    checks.push(await store.authBlocked("203.0.113.9")?)?;
+    checks.push(await store.forgetAuthFailures()? == 0)?; // nothing is old yet
     return Ok();
 }
 
@@ -805,23 +803,23 @@ async fn sieveScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     let alice = await store.createUser("alice@example.org", "h", null)?;
     var to = Recipient.create();
     await store.resolve("alice@example.org", mut to)?;
-    grown(checks.push(to.script.length == 0))?;
+    checks.push(to.script.length == 0)?;
     await store.setSieve(alice, "one", "keep;")?;
     await store.setSieve(alice, "two", "discard;")?;
     await store.resolve("alice@example.org", mut to)?;
-    grown(checks.push(to.script.view() == "discard;"))?; // the last set is the active one
+    checks.push(to.script.view() == "discard;")?; // the last set is the active one
     await store.setSieve(alice, "one", "stop;")?;
     await store.resolve("alice@example.org", mut to)?;
-    grown(checks.push(to.script.view() == "stop;"))?;
-    grown(checks.push(await count(store, "SELECT count(*) FROM sieve_scripts")? == 2))?; // both kept
+    checks.push(to.script.view() == "stop;")?;
+    checks.push(await count(store, "SELECT count(*) FROM sieve_scripts")? == 2)?; // both kept
     await store.clearSieve(alice)?;
     await store.resolve("alice@example.org", mut to)?;
-    grown(checks.push(to.script.length == 0))?;
+    checks.push(to.script.length == 0)?;
     // A reply is due once per sender and handle within the days.
-    grown(checks.push(await store.vacationDue(alice, "bob@remote.test", "h", 7)?))?;
-    grown(checks.push(!(await store.vacationDue(alice, "bob@remote.test", "h", 7)?)))?;
-    grown(checks.push(await store.vacationDue(alice, "bob@remote.test", "other handle", 7)?))?;
-    grown(checks.push(await store.vacationDue(alice, "carol@remote.test", "h", 7)?))?;
+    checks.push(await store.vacationDue(alice, "bob@remote.test", "h", 7)?)?;
+    checks.push(!(await store.vacationDue(alice, "bob@remote.test", "h", 7)?))?;
+    checks.push(await store.vacationDue(alice, "bob@remote.test", "other handle", 7)?)?;
+    checks.push(await store.vacationDue(alice, "carol@remote.test", "h", 7)?)?;
     return Ok();
 }
 

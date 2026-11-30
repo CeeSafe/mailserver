@@ -62,14 +62,14 @@ fn subscribe(
 ) -> Result<void, EwsError> {
     let streaming = findLocal(doc, op, "StreamingSubscriptionRequest") != null;
     var id = String.create();
-    mem(subscriptionId(account.userId, mut id))?;
+    subscriptionId(account.userId, mut id)?;
     beginEnvelope(w, "Subscribe");
     beginSuccess(w, "Subscribe");
     w.element("m:SubscriptionId", id.view());
     if (!streaming) {
         // Streaming subscriptions have no watermark; pull and push ones do.
         var mark = String.create();
-        mem(watermark(Clock.unixMillis() / 1000, mut mark))?;
+        watermark(Clock.unixMillis() / 1000, mut mark)?;
         w.element("m:Watermark", mark.view());
     }
     w.end();
@@ -79,9 +79,9 @@ fn subscribe(
 
 fn getEvents(doc: borrow XmlDocument, op: usize, w: borrow mut XmlWriter) -> Result<void, EwsError> {
     var id = String.create();
-    mem(localText(doc, op, "SubscriptionId", mut id))?;
+    localText(doc, op, "SubscriptionId", mut id)?;
     var mark = String.create();
-    mem(watermark(Clock.unixMillis() / 1000, mut mark))?;
+    watermark(Clock.unixMillis() / 1000, mut mark)?;
     beginEnvelope(w, "GetEvents");
     beginSuccess(w, "GetEvents");
     w.start("m:Notification");

@@ -136,7 +136,7 @@ public async fn serveConnection(ctx: borrow WebContext, stream: AsyncTcpStream, 
             Ok() => {}
             Err(HttpError.Closed) => { break; }
             Err(HttpError.Wire(_)) => { break; }
-            Err(HttpError.OutOfMemory) => { break; }
+            Err(HttpError.OutOfMemory(_)) => { break; }
             Err(e) => {
                 // A malformed request: answer its status, then close, since where the next one starts is unknown.
                 match (Response.error(statusOf(e), reasonFor(e))) {

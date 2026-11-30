@@ -20,7 +20,7 @@ public enum WireError {
     TooLong,
     /// The client closed the connection.
     Closed,
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
 
 enum Transport {
@@ -51,7 +51,7 @@ public struct Wire {
         var input = Vector<u8>.create();
         match (input.resize(READ_CHUNK, 0)) {
             Ok() => {}
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         return Ok(Wire {
             transport: transport,
@@ -180,7 +180,7 @@ public struct Wire {
     public fn send(borrow mut this, bytes: Slice<u8>) -> Result<void, WireError> {
         match (this.output.extend(bytes)) {
             Ok() => { return Ok(); }
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         }
     }
 
@@ -280,7 +280,7 @@ public struct Wire {
         if (this.end == this.input.length) {
             match (this.input.resize(this.input.length * 2, 0)) {
                 Ok() => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         }
         let read: Result<usize, WireError> = await Async.timeout(
@@ -341,7 +341,7 @@ public struct Wire {
                     line.clear();
                     match (line.extend(this.input[this.start..stop])) {
                         Ok() => {}
-                        Err(_) => { return Err(WireError.OutOfMemory); }
+                        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
                     }
                     this.start += lf + 1;
                     return Ok();
@@ -371,7 +371,7 @@ public struct Wire {
             let take = if (have < left) have else left;
             match (into.extend(this.input[this.start..this.start + take])) {
                 Ok() => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
             this.start += take;
             left -= take;
@@ -399,7 +399,7 @@ public struct Wire {
             }
             match (into.extend(this.input[this.start..this.end])) {
                 Ok() => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
             this.start = 0;
             this.end = 0;
@@ -424,12 +424,12 @@ public struct Wire {
                 sink.piece.clear();
                 let used = match (decoder.decode(this.input[this.start..this.end], mut sink.piece)) {
                     Ok(n) => n,
-                    Err(_) => { return Err(WireError.OutOfMemory); }
+                    Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
                 };
                 this.start += used;
                 match (await sink.take()) {
                     Ok() => {}
-                    Err(_) => { return Err(WireError.OutOfMemory); }
+                    Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
                 }
                 if (decoder.isFinished()) {
                     return Ok();

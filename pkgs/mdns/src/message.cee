@@ -180,7 +180,7 @@ enum ParseError {
     Malformed,
     /// Not the answer to our question: another id, or another name or type.
     Mismatch,
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
 
 /// A cursor over a response.
@@ -211,13 +211,6 @@ struct Reader {
         let v = m.readBE<u32>(this.at);
         this.at += 4;
         return Ok(v);
-    }
-}
-
-fn oom(outcome: Result<void, AllocError>) -> Result<void, ParseError> {
-    match (outcome) {
-        Ok() => { return Ok(); }
-        Err(_) => { return Err(ParseError.OutOfMemory); }
     }
 }
 
@@ -268,10 +261,10 @@ fn readName(m: Slice<u8>, r: borrow mut Reader, out: borrow mut Vector<u8>) -> R
             return Err(ParseError.Malformed);
         }
         if (!first) {
-            oom(out.pushBE(0x2eu8))?;
+            out.pushBE(0x2eu8)?;
         }
         first = false;
-        oom(out.extend(m[at + 1..at + 1 + n]))?;
+        out.extend(m[at + 1..at + 1 + n])?;
         at += 1 + n;
     }
 }
@@ -326,7 +319,7 @@ fn parseResponse(
     }
     // The CNAME chain from the question's name, in `chain` (names separated by NUL).
     var chain = Vector<u8>.create();
-    oom(chain.extend(name.bytes()))?;
+    chain.extend(name.bytes())?;
     var records = Vector<DnsRecord>.create();
     for (section in 0..2) {
         let count = if (section == 0) answers else authorities;
@@ -365,8 +358,8 @@ fn parseResponse(
                 var s = Reader { at: rdStart };
                 var target = Vector<u8>.create();
                 readName(rd, mut s, mut target)?;
-                oom(chain.pushBE(0u8))?;
-                oom(chain.extend(target.view()))?;
+                chain.pushBE(0u8)?;
+                chain.extend(target.view())?;
                 r.at = rdStart + rdLength;
                 continue;
             }
@@ -375,7 +368,7 @@ fn parseResponse(
                 continue;
             }
             let ownerAt = into.text.length;
-            oom(into.text.extend(owner.view()))?;
+            into.text.extend(owner.view())?;
             var record = DnsRecord {
                 kind: rtype,
                 ttl: ttl,
@@ -398,21 +391,21 @@ fn parseResponse(
                     if (s.at + n > rdStart + rdLength) {
                         return Err(ParseError.Malformed);
                     }
-                    oom(into.text.extend(rd[s.at..s.at + n]))?;
+                    into.text.extend(rd[s.at..s.at + n])?;
                     s.at += n;
                 }
             } else {
                 if ((rtype == TYPE_A && rdLength != 4) || (rtype == TYPE_AAAA && rdLength != 16)) {
                     return Err(ParseError.Malformed);
                 }
-                oom(into.text.extend(rd[rdStart..rdStart + rdLength]))?;
+                into.text.extend(rd[rdStart..rdStart + rdLength])?;
             }
             record.dataLength = into.text.length - record.dataAt;
-            oom(records.push(record))?;
+            records.push(record)?;
             r.at = rdStart + rdLength;
         }
     }
-    oom(into.records.extend(records.view()))?;
+    into.records.extend(records.view())?;
     return Ok();
 }
 

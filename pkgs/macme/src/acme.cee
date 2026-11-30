@@ -28,13 +28,8 @@ public enum AcmeError {
     /// The account key cannot sign.
     Key,
     Cancelled,
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
-
-fn alloc<T>(r: Result<T, AllocError>) -> Result<T, AcmeError> => match (r) {
-    Ok(v) => Ok(v),
-    Err(_) => Err(AcmeError.OutOfMemory),
-};
 
 /// The CA's endpoints, from its directory.
 @noncopy
@@ -95,7 +90,7 @@ public struct AcmeClient {
             Err(x) => Err(x),
         };
         return match (e) {
-            ClientError.OutOfMemory => AcmeError.OutOfMemory,
+            ClientError.OutOfMemory => AcmeError.OutOfMemory(AllocError.OutOfMemory),
             _ => AcmeError.Network,
         };
     }
@@ -115,7 +110,7 @@ public struct AcmeClient {
         }
         var response = ClientResponse.create();
         var url = String.create();
-        alloc(url.append(this.directoryUrl.view()))?;
+        url.append(this.directoryUrl.view())?;
         await this.get(url.view(), mut response)?;
         if (response.status != 200) {
             return Err(this.network(ClientError.Protocol, "the directory"));
@@ -128,7 +123,7 @@ public struct AcmeClient {
         var found = 0;
         match (doc.member(root, "newNonce")) {
             Some(v) => {
-                if (alloc(doc.string(v, mut this.directory.newNonce))?) {
+                if (doc.string(v, mut this.directory.newNonce)?) {
                     found += 1;
                 }
             }
@@ -136,7 +131,7 @@ public struct AcmeClient {
         }
         match (doc.member(root, "newAccount")) {
             Some(v) => {
-                if (alloc(doc.string(v, mut this.directory.newAccount))?) {
+                if (doc.string(v, mut this.directory.newAccount)?) {
                     found += 1;
                 }
             }
@@ -144,7 +139,7 @@ public struct AcmeClient {
         }
         match (doc.member(root, "newOrder")) {
             Some(v) => {
-                if (alloc(doc.string(v, mut this.directory.newOrder))?) {
+                if (doc.string(v, mut this.directory.newOrder)?) {
                     found += 1;
                 }
             }
@@ -159,13 +154,13 @@ public struct AcmeClient {
     async fn freshNonce(borrow mut this) -> Result<void, AcmeError> {
         var response = ClientResponse.create();
         var url = String.create();
-        alloc(url.append(this.directory.newNonce.view()))?;
+        url.append(this.directory.newNonce.view())?;
         let tls = borrow this.tls;
         match (await httpRequest(tls, "HEAD", url.view(), "", [0u8; 1][0..0], mut response, this.limits)) {
             Ok() => {}
             Err(e) => { return Err(this.network(e, "newNonce")); }
         }
-        if (!alloc(response.headerInto("Replay-Nonce", mut this.nonce))?) {
+        if (!response.headerInto("Replay-Nonce", mut this.nonce)?) {
             return Err(this.network(ClientError.Protocol, "newNonce gave no nonce"));
         }
         return Ok();
@@ -186,13 +181,13 @@ public struct AcmeClient {
             }
             var body = Vector<u8>.create();
             var nonce = String.create();
-            alloc(nonce.append(this.nonce.view()))?;
+            nonce.append(this.nonce.view())?;
             this.nonce.clear();
             var kid = String.create();
-            alloc(kid.append(this.account.view()))?;
+            kid.append(this.account.view())?;
             match (this.key.sign(url, nonce.view(), kid.view(), payload, mut body)) {
                 Ok() => {}
-                Err(KeyProblem.OutOfMemory) => { return Err(AcmeError.OutOfMemory); }
+                Err(KeyProblem.OutOfMemory(e)) => { return Err(AcmeError.OutOfMemory(e)); }
                 Err(_) => { return Err(AcmeError.Key); }
             }
             let tls = borrow this.tls;
@@ -200,7 +195,7 @@ public struct AcmeClient {
                 Ok() => {}
                 Err(e) => { return Err(this.network(e, url)); }
             }
-            alloc(response.headerInto("Replay-Nonce", mut this.nonce))?;
+            response.headerInto("Replay-Nonce", mut this.nonce)?;
             if (response.status < 400) {
                 return Ok();
             }
@@ -220,9 +215,9 @@ public struct AcmeClient {
             Ok(doc) => { this.problemFrom(doc, doc.root())?; }
             Err(_) => {
                 var status = String.create();
-                alloc(status.append("HTTP "))?;
-                alloc(status.appendNumber(response.status as u64))?;
-                alloc(this.problemType.append(status.view()))?;
+                status.append("HTTP ")?;
+                status.appendNumber(response.status as u64)?;
+                this.problemType.append(status.view())?;
             }
         }
         return Ok();
@@ -230,11 +225,11 @@ public struct AcmeClient {
 
     fn problemFrom(borrow mut this, doc: borrow JsonDocument, at: usize) -> Result<void, AcmeError> {
         match (doc.member(at, "type")) {
-            Some(v) => { alloc(doc.string(v, mut this.problemType))?; }
+            Some(v) => { doc.string(v, mut this.problemType)?; }
             null => {}
         }
         match (doc.member(at, "detail")) {
-            Some(v) => { alloc(doc.string(v, mut this.problemDetail))?; }
+            Some(v) => { doc.string(v, mut this.problemDetail)?; }
             null => {}
         }
         return Ok();
@@ -252,20 +247,20 @@ public struct AcmeClient {
         w.booleanField("termsOfServiceAgreed", true);
         if (contact.length > 0) {
             var mailto = String.create();
-            alloc(mailto.append("mailto:"))?;
-            alloc(mailto.append(contact))?;
+            mailto.append("mailto:")?;
+            mailto.append(contact)?;
             w.key("contact");
             w.beginArray();
             w.string(mailto.view());
             w.endArray();
         }
         w.endObject();
-        let payload = alloc(w.finish())?;
+        let payload = w.finish()?;
         var response = ClientResponse.create();
         var url = String.create();
-        alloc(url.append(this.directory.newAccount.view()))?;
+        url.append(this.directory.newAccount.view())?;
         await this.post(url.view(), payload.view(), mut response)?;
-        if (!alloc(response.headerInto("Location", mut this.account))?) {
+        if (!response.headerInto("Location", mut this.account)?) {
             return Err(this.network(ClientError.Protocol, "newAccount gave no account URL"));
         }
         return Ok();
@@ -294,13 +289,13 @@ public struct AcmeClient {
         }
         w.endArray();
         w.endObject();
-        let payload = alloc(w.finish())?;
+        let payload = w.finish()?;
         var response = ClientResponse.create();
         var newOrder = String.create();
-        alloc(newOrder.append(this.directory.newOrder.view()))?;
+        newOrder.append(this.directory.newOrder.view())?;
         await this.post(newOrder.view(), payload.view(), mut response)?;
         var orderUrl = String.create();
-        if (!alloc(response.headerInto("Location", mut orderUrl))?) {
+        if (!response.headerInto("Location", mut orderUrl)?) {
             return Err(this.network(ClientError.Protocol, "newOrder gave no order URL"));
         }
         var authorizations = Vector<String>.create();
@@ -313,18 +308,18 @@ public struct AcmeClient {
             match (order.member(order.root(), "authorizations")) {
                 Some(list) => {
                     var items = Vector<usize>.create();
-                    alloc(order.items(list, mut items))?;
+                    order.items(list, mut items)?;
                     for (i in items.view()) {
                         var u = String.create();
-                        if (alloc(order.string(i, mut u))?) {
-                            alloc(authorizations.push(u))?;
+                        if (order.string(i, mut u)?) {
+                            authorizations.push(u)?;
                         }
                     }
                 }
                 null => {}
             }
             match (order.member(order.root(), "finalize")) {
-                Some(v) => { alloc(order.string(v, mut finalize))?; }
+                Some(v) => { order.string(v, mut finalize)?; }
                 null => {}
             }
         }
@@ -338,17 +333,17 @@ public struct AcmeClient {
         var csr = Vector<u8>.create();
         match (certificateRequest(certificateKey, names, mut csr)) {
             Ok() => {}
-            Err(KeyProblem.OutOfMemory) => { return Err(AcmeError.OutOfMemory); }
+            Err(KeyProblem.OutOfMemory(e)) => { return Err(AcmeError.OutOfMemory(e)); }
             Err(_) => { return Err(AcmeError.Key); }
         }
         var csrText = Vector<u8>.create();
-        alloc(appendBase64Url(mut csrText, csr.view()))?;
+        appendBase64Url(mut csrText, csr.view())?;
         var fw = JsonWriter.create();
         fw.beginObject();
         fw.key("csr");
         fw.stringBytes(csrText.view());
         fw.endObject();
-        let finalizePayload = alloc(fw.finish())?;
+        let finalizePayload = fw.finish()?;
         await this.post(finalize.view(), finalizePayload.view(), mut response)?;
         var certificateUrl = String.create();
         var status = String.create();
@@ -360,12 +355,12 @@ public struct AcmeClient {
                     Err(_) => { return Err(this.network(ClientError.Protocol, "the order")); }
                 };
                 match (order.member(order.root(), "status")) {
-                    Some(v) => { alloc(order.string(v, mut status))?; }
+                    Some(v) => { order.string(v, mut status)?; }
                     null => { status.clear(); }
                 }
                 if (status.view() == "valid") {
                     match (order.member(order.root(), "certificate")) {
-                        Some(v) => { alloc(order.string(v, mut certificateUrl))?; }
+                        Some(v) => { order.string(v, mut certificateUrl)?; }
                         null => {}
                     }
                 } else if (status.view() == "invalid") {
@@ -390,7 +385,7 @@ public struct AcmeClient {
         if (response.status != 200 || StringView.fromUtf8(response.body.view()) == null) {
             return Err(this.network(ClientError.Protocol, "the certificate download"));
         }
-        alloc(chain.extend(response.body.view()))?;
+        chain.extend(response.body.view())?;
         return Ok();
     }
 
@@ -408,7 +403,7 @@ public struct AcmeClient {
             };
             var status = String.create();
             match (doc.member(doc.root(), "status")) {
-                Some(v) => { alloc(doc.string(v, mut status))?; }
+                Some(v) => { doc.string(v, mut status)?; }
                 null => {}
             }
             if (status.view() == "valid") {
@@ -417,22 +412,22 @@ public struct AcmeClient {
             match (doc.member(doc.root(), "challenges")) {
                 Some(list) => {
                     var items = Vector<usize>.create();
-                    alloc(doc.items(list, mut items))?;
+                    doc.items(list, mut items)?;
                     var kind = String.create();
                     for (c in items.view()) {
                         match (doc.member(c, "type")) {
-                            Some(v) => { alloc(doc.string(v, mut kind))?; }
+                            Some(v) => { doc.string(v, mut kind)?; }
                             null => { kind.clear(); }
                         }
                         if (kind.view() != "http-01") {
                             continue;
                         }
                         match (doc.member(c, "token")) {
-                            Some(v) => { alloc(doc.string(v, mut token))?; }
+                            Some(v) => { doc.string(v, mut token)?; }
                             null => {}
                         }
                         match (doc.member(c, "url")) {
-                            Some(v) => { alloc(doc.string(v, mut challengeUrl))?; }
+                            Some(v) => { doc.string(v, mut challengeUrl)?; }
                             null => {}
                         }
                     }
@@ -442,13 +437,13 @@ public struct AcmeClient {
         }
         if (token.length == 0 || challengeUrl.length == 0 || !validToken(token.view())) {
             this.problemType.clear();
-            alloc(this.problemType.append("no usable http-01 challenge"))?;
+            this.problemType.append("no usable http-01 challenge")?;
             return Err(AcmeError.Invalid);
         }
         var keyAuthorization = String.create();
-        alloc(this.key.keyAuthorization(token.view(), mut keyAuthorization))?;
+        this.key.keyAuthorization(token.view(), mut keyAuthorization)?;
         if (!(await challenges.publish(token.view(), keyAuthorization.view()))) {
-            return Err(AcmeError.OutOfMemory);
+            return Err(AcmeError.OutOfMemory(AllocError.OutOfMemory));
         }
         let outcome = await this.respond(url, challengeUrl.view());
         await challenges.withdraw(token.view());
@@ -469,7 +464,7 @@ public struct AcmeClient {
                 Err(_) => { return Err(this.network(ClientError.Protocol, "an authorization")); }
             };
             match (doc.member(doc.root(), "status")) {
-                Some(v) => { alloc(doc.string(v, mut status))?; }
+                Some(v) => { doc.string(v, mut status)?; }
                 null => { status.clear(); }
             }
             if (status.view() == "valid") {
@@ -479,12 +474,12 @@ public struct AcmeClient {
                 // invalid, deactivated, expired, revoked: the challenge's error says why.
                 this.problemType.clear();
                 this.problemDetail.clear();
-                alloc(this.problemType.append("authorization "))?;
-                alloc(this.problemType.append(status.view()))?;
+                this.problemType.append("authorization ")?;
+                this.problemType.append(status.view())?;
                 match (doc.member(doc.root(), "challenges")) {
                     Some(list) => {
                         var items = Vector<usize>.create();
-                        alloc(doc.items(list, mut items))?;
+                        doc.items(list, mut items)?;
                         for (c in items.view()) {
                             match (doc.member(c, "error")) {
                                 Some(e) => { this.problemFrom(doc, e)?; }

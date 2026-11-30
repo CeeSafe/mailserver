@@ -59,11 +59,6 @@ fn takeString(data: Slice<u8>, r: borrow mut WbxmlReader) -> Result<[usize; 2], 
     return Ok([start, end]);
 }
 
-fn oomWbxml(r: Result<void, AllocError>) -> Result<void, XmlError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(XmlError.OutOfMemory),
-};
-
 /// Decodes an ActiveSync WBXML body into a document whose element namespaces are the code pages' names.
 public fn decodeWbxml(data: Slice<u8>) -> Result<XmlDocument, XmlError> {
     if (data.length > MAX_WBXML || data.length < 4) {
@@ -71,7 +66,7 @@ public fn decodeWbxml(data: Slice<u8>) -> Result<XmlDocument, XmlError> {
     }
     var doc = match (XmlDocument.create()) {
         Ok(d) => d,
-        Err(_) => { return Err(XmlError.OutOfMemory); }
+        Err(_) => { return Err(XmlError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     var r = WbxmlReader { at: 1 };
     let publicId = readMultiByte(data, mut r)?;
@@ -150,7 +145,7 @@ public fn decodeWbxml(data: Slice<u8>) -> Result<XmlDocument, XmlError> {
                 return Err(XmlError.Malformed);
             }
             entity.clear();
-            oomWbxml(appendCodePoint(mut entity, truncate<u32>(cp)))?;
+            appendCodePoint(mut entity, truncate<u32>(cp))?;
             doc.addText(entity.view())?;
             continue;
         }
@@ -170,12 +165,12 @@ public fn decodeWbxml(data: Slice<u8>) -> Result<XmlDocument, XmlError> {
         name.clear();
         let known = match (tagName(page, tag, mut name)) {
             Ok(k) => k,
-            Err(_) => { return Err(XmlError.OutOfMemory); }
+            Err(_) => { return Err(XmlError.OutOfMemory(AllocError.OutOfMemory)); }
         };
         if (!known) {
-            oomWbxml(name.extend("Unknown".bytes()))?;
-            oomWbxml(appendHexByte(mut name, page))?;
-            oomWbxml(appendHexByte(mut name, tag))?;
+            name.extend("Unknown".bytes())?;
+            appendHexByte(mut name, page)?;
+            appendHexByte(mut name, tag)?;
         }
         doc.openElement(pageName(page).bytes(), name.view())?;
         started = true;

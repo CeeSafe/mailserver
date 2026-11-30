@@ -72,8 +72,8 @@ fn mailboxType(name: StringView, specialUse: StringView) -> i32 {
 
 fn idText(prefix: StringView, id: i64, into: borrow mut String) -> Result<void, EasFail> {
     into.clear();
-    mem(into.append(prefix))?;
-    return mem(into.appendNumber(id));
+    into.append(prefix)?;
+    return Ok(into.appendNumber(id)?);
 }
 
 /// The user's folders now, mailboxes first.
@@ -103,7 +103,7 @@ async fn currentFolders(
         let slash = name.lastIndexOf("/");
         match (slash) {
             Some(cut) => {
-                mem(f.name.append(name[(cut + 1)..]))?;
+                f.name.append(name[(cut + 1)..])?;
                 let parent = name[0..cut];
                 for (j in 0..boxes.count()) {
                     if (boxes.name(j) == parent) {
@@ -111,12 +111,12 @@ async fn currentFolders(
                     }
                 }
             }
-            null => { mem(f.name.append(name))?; }
+            null => { f.name.append(name)?; }
         }
         if (f.parentId.length == 0) {
-            mem(f.parentId.append("0"))?;
+            f.parentId.append("0")?;
         }
-        mem(into.push(f))?;
+        into.push(f)?;
     }
     var collections = Vector<Collection>.create();
     match (await allCollections(borrow mail.store, userId, mut collections)) {
@@ -131,13 +131,14 @@ async fn currentFolders(
             parentId: String.create(),
             name: String.create(),
             kind: if (calendar) KIND_EVENTS else KIND_CONTACTS,
-            folderType: if (calendar) (if (isDefault) TYPE_CALENDAR else TYPE_USER_CALENDAR) else (if (isDefault) TYPE_CONTACTS else TYPE_USER_CONTACTS),
+            folderType: if (calendar) (if (isDefault) TYPE_CALENDAR else TYPE_USER_CALENDAR)
+                else (if (isDefault) TYPE_CONTACTS else TYPE_USER_CONTACTS),
             sourceId: c.id,
         };
         idText(if (calendar) "c" else "a", c.id, mut f.collectionId)?;
-        mem(f.parentId.append("0"))?;
-        mem(f.name.append(if (c.displayName.length > 0) c.displayName.view() else c.name.view()))?;
-        mem(into.push(f))?;
+        f.parentId.append("0")?;
+        f.name.append(if (c.displayName.length > 0) c.displayName.view() else c.name.view())?;
+        into.push(f)?;
     }
     return Ok();
 }
@@ -236,12 +237,12 @@ async fn folderSync(mail: borrow SmtpContext, s: borrow Session, body: borrow Bo
                     2,
                 ) ?? "") == current[i].name.view() && (known.int32(r, 3) ?? 0) == current[i].folderType;
                 if (!same) {
-                    mem(updates.push(i))?;
+                    updates.push(i)?;
                 }
             }
         }
         if (!found) {
-            mem(adds.push(i))?;
+            adds.push(i)?;
         }
     }
     var deletes = Vector<usize>.create();
@@ -253,7 +254,7 @@ async fn folderSync(mail: borrow SmtpContext, s: borrow Session, body: borrow Bo
             }
         }
         if (!still) {
-            mem(deletes.push(r))?;
+            deletes.push(r)?;
         }
     }
     let changed = adds.length + updates.length + deletes.length > 0;
@@ -309,7 +310,7 @@ async fn mailboxName(mail: borrow SmtpContext, userId: i64, id: i64, into: borro
     };
     into.clear();
     if (found) {
-        mem(into.append(list.name(0)))?;
+        into.append(list.name(0))?;
         if (list.specialUse(0).length > 0) {
             // Special folders are refused by the callers through `specialMailbox`.
         }
@@ -368,8 +369,8 @@ async fn folderCreate(mail: borrow SmtpContext, s: borrow Session, body: borrow 
         folderType: truncate<i32>(folderType),
         sourceId: 0,
     };
-    mem(f.name.append(name))?;
-    mem(f.parentId.append(if (parent.length > 0) parent else "0"))?;
+    f.name.append(name)?;
+    f.parentId.append(if (parent.length > 0) parent else "0")?;
     if (folderType == 1 || folderType == 12) {
         f.folderType = TYPE_MAIL;
         var full = String.create();
@@ -379,12 +380,12 @@ async fn folderCreate(mail: borrow SmtpContext, s: borrow Session, body: borrow 
                     if (p[0] != KIND_MAILBOX as i64 || !(await mailboxName(mail, s.userId, p[1], mut full)?)) {
                         return folderStatus("FolderCreate", "5");
                     }
-                    mem(full.append("/"))?;
+                    full.append("/")?;
                 }
                 null => { return folderStatus("FolderCreate", "5"); }
             }
         }
-        mem(full.append(name))?;
+        full.append(name)?;
         match (await mail.store.createMailbox(s.userId, full.view(), "")) {
             Ok(id) => { f.sourceId = id; }
             Err(StoreError.Exists) => { return folderStatus("FolderCreate", "2"); }
@@ -395,9 +396,9 @@ async fn folderCreate(mail: borrow SmtpContext, s: borrow Session, body: borrow 
     } else if (folderType == 13 || folderType == 14) {
         let calendar = folderType == 13;
         f.kind = if (calendar) KIND_EVENTS else KIND_CONTACTS;
-        mem(f.parentId.append(""))?;
+        f.parentId.append("")?;
         f.parentId.clear();
-        mem(f.parentId.append("0"))?;
+        f.parentId.append("0")?;
         match (await createCollection(
             borrow mail.store,
             s.userId,
@@ -509,12 +510,12 @@ async fn folderUpdate(mail: borrow SmtpContext, s: borrow Session, body: borrow 
                     if (p[0] != KIND_MAILBOX as i64 || !(await mailboxName(mail, s.userId, p[1], mut to)?)) {
                         return folderStatus("FolderUpdate", "5");
                     }
-                    mem(to.append("/"))?;
+                    to.append("/")?;
                 }
                 null => { return folderStatus("FolderUpdate", "5"); }
             }
         }
-        mem(to.append(name))?;
+        to.append(name)?;
         match (await mail.store.renameMailbox(s.userId, from.view(), to.view())) {
             Ok() => {}
             Err(StoreError.Exists) => { return folderStatus("FolderUpdate", "2"); }

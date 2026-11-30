@@ -60,23 +60,13 @@ const BASE_CAPABILITIES: StringView =
 
 /// Why a command stopped: the connection failed, or its arguments are invalid (a `BAD`).
 public enum Problem {
-    Wire(WireError),
-    Parse(ParseError),
+    @from Wire(WireError),
+    @from Parse(ParseError),
 }
-
-fn io<T>(r: Result<T, WireError>) -> Result<T, Problem> => match (r) {
-    Ok(v) => Ok(v),
-    Err(e) => Err(Problem.Wire(e)),
-};
-
-fn parsed<T>(r: Result<T, ParseError>) -> Result<T, Problem> => match (r) {
-    Ok(v) => Ok(v),
-    Err(e) => Err(Problem.Parse(e)),
-};
 
 fn mem<T>(r: Result<T, AllocError>) -> Result<T, Problem> => match (r) {
     Ok(v) => Ok(v),
-    Err(_) => Err(Problem.Wire(WireError.OutOfMemory)),
+    Err(e) => Err(Problem.Wire(WireError.OutOfMemory(e))),
 };
 
 @noncopy
@@ -424,7 +414,7 @@ async fn refuseCommand(
     let built: Result<void, AllocError> = refusal(reader, e, mut out);
     match (built) {
         Ok() => {}
-        Err(_) => { return Err(WireError.OutOfMemory); }
+        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     wire.send(out.view())?;
     return match (trailingLiteral(line.view())) {
@@ -532,14 +522,14 @@ async fn execute(
     };
     match (s.tag.extend(r.text(tagSpan))) {
         Ok() => {}
-        Err(_) => { return Err(WireError.OutOfMemory); }
+        Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     let name = match (r.command()) {
         Ok(n) => n,
         Err(e) => {
             match (tagged(s, "BAD", describeError(e))) {
                 Ok(_) => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
             wire.send(s.tail.view())?;
             return Ok(CONTINUE);
@@ -551,7 +541,7 @@ async fn execute(
         Err(Problem.Parse(e)) => {
             match (tagged(s, "BAD", describeError(e))) {
                 Ok(_) => {}
-                Err(_) => { return Err(WireError.OutOfMemory); }
+                Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         }
         Err(Problem.Wire(e)) => { return Err(e); }
@@ -626,22 +616,22 @@ async fn capability(
     s: borrow mut Session,
     r: borrow mut CommandReader,
 ) -> Result<u8, Problem> {
-    parsed(r.finish())?;
+    r.finish()?;
     var out = Vector<u8>.create();
     mem(out.extend("* CAPABILITY ".bytes()))?;
     mem(writeCapabilities(ctx, s, wire.isTls(), mut out))?;
     mem(out.extend("\r\n".bytes()))?;
-    io(wire.send(out.view()))?;
+    wire.send(out.view())?;
     return tagged(s, "OK", "CAPABILITY completed");
 }
 
 fn noop(s: borrow mut Session, r: borrow mut CommandReader, text: StringView) -> Result<u8, Problem> {
-    parsed(r.finish())?;
+    r.finish()?;
     return tagged(s, "OK", text);
 }
 
 fn logout(s: borrow mut Session, r: borrow mut CommandReader) -> Result<u8, Problem> {
-    parsed(r.finish())?;
+    r.finish()?;
     s.tail.clear();
     mem(s.tail.extend("* BYE Logging out\r\n".bytes()))?;
     mem(s.tail.extend(s.tag.view()))?;
@@ -654,23 +644,23 @@ fn logout(s: borrow mut Session, r: borrow mut CommandReader) -> Result<u8, Prob
 /// ID (RFC 2971): the client's list is read and not kept.
 async fn id(wire: borrow mut Wire, s: borrow mut Session, r: borrow mut CommandReader) -> Result<u8, Problem> {
     if ((r.peek() ?? TokenKind.Open) == TokenKind.Nil) {
-        parsed(r.next())?;
+        r.next()?;
     } else {
-        parsed(r.open())?;
+        r.open()?;
         while (!r.closeIfNext()) {
-            let field = parsed(r.string())?;
+            let field = r.string()?;
             if ((r.peek() ?? TokenKind.Open) == TokenKind.Nil) {
-                parsed(r.next())?;
+                r.next()?;
             } else {
-                parsed(r.string())?;
+                r.string()?;
             }
             if (r.text(field).length > 30) {
                 return Err(Problem.Parse(ParseError.BadCharacter));
             }
         }
     }
-    parsed(r.finish())?;
-    io(wire.send("* ID (\"name\" \"CeeSafe-mailserver\")\r\n".bytes()))?;
+    r.finish()?;
+    wire.send("* ID (\"name\" \"CeeSafe-mailserver\")\r\n".bytes())?;
     return tagged(s, "OK", "ID completed");
 }
 
@@ -679,11 +669,11 @@ async fn enable(wire: borrow mut Wire, s: borrow mut Session, r: borrow mut Comm
     if (s.state == NOT_AUTHENTICATED) {
         return tagged(s, "BAD", "Log in first");
     }
-    parsed(r.atom())?;
+    r.atom()?;
     while (!r.atEnd()) {
-        parsed(r.atom())?;
+        r.atom()?;
     }
-    io(wire.send("* ENABLED\r\n".bytes()))?;
+    wire.send("* ENABLED\r\n".bytes())?;
     return tagged(s, "OK", "ENABLE completed");
 }
 
@@ -695,7 +685,7 @@ fn startTls(
     s: borrow mut Session,
     r: borrow mut CommandReader,
 ) -> Result<u8, Problem> {
-    parsed(r.finish())?;
+    r.finish()?;
     if (!ctx.hasTls()) {
         return tagged(s, "BAD", "STARTTLS is not available");
     }
@@ -712,9 +702,9 @@ async fn login(
     s: borrow mut Session,
     r: borrow mut CommandReader,
 ) -> Result<u8, Problem> {
-    let user = parsed(r.astring())?;
-    let password = parsed(r.astring())?;
-    parsed(r.finish())?;
+    let user = r.astring()?;
+    let password = r.astring()?;
+    r.finish()?;
     if (loginDisabled(s, wire.isTls())) {
         return tagged(s, "NO", "[PRIVACYREQUIRED] Use STARTTLS before LOGIN");
     }
@@ -728,15 +718,15 @@ async fn authenticate(
     s: borrow mut Session,
     r: borrow mut CommandReader,
 ) -> Result<u8, Problem> {
-    let mechanism = parsed(r.atom())?;
+    let mechanism = r.atom()?;
     var initial = Vector<u8>.create();
     var hasInitial = false;
     if (!r.atEnd()) {
-        let t = parsed(r.atom())?;
+        let t = r.atom()?;
         mem(initial.extend(r.text(t)))?;
         hasInitial = true;
     }
-    parsed(r.finish())?;
+    r.finish()?;
     if (!r.text(mechanism).equalsIgnoreAsciiCase("PLAIN".bytes())) {
         return tagged(s, "NO", "[CANNOT] Unsupported authentication mechanism");
     }
@@ -749,11 +739,11 @@ async fn authenticate(
         return tagged(s, "NO", "[UNAVAILABLE] Too many failed logins, try again later");
     }
     if (!hasInitial) {
-        io(wire.send("+ \r\n".bytes()))?;
+        wire.send("+ \r\n".bytes())?;
         match (await wire.readLineWithin(mut initial, MAX_LINE, AUTOLOGOUT)) {
             Ok() => {}
             Err(WireError.TooLong) => {
-                io(wire.send("* BYE Line too long\r\n".bytes()))?;
+                wire.send("* BYE Line too long\r\n".bytes())?;
                 s.tail.clear();
                 return Ok(ENDED);
             }

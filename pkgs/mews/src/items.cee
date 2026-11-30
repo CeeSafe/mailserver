@@ -33,7 +33,7 @@ import encoding.Base64;
 
 fn storeErr(r: Result<void, StoreError>) -> Result<void, EwsError> => match (r) {
     Ok() => Ok(),
-    Err(StoreError.OutOfMemory) => Err(EwsError.OutOfMemory),
+    Err(StoreError.OutOfMemory(e)) => Err(EwsError.OutOfMemory(e)),
     Err(_) => Err(EwsError.Unavailable),
 };
 
@@ -183,9 +183,9 @@ async fn findItem(
     match (findLocal(doc, op, "IndexedPageItemView")) {
         Some(v) => {
             var a = String.create();
-            mem(attributeOf(doc, v, "Offset", mut a))?;
+            attributeOf(doc, v, "Offset", mut a)?;
             offset = parseCount(a.view(), 0);
-            mem(attributeOf(doc, v, "MaxEntriesReturned", mut a))?;
+            attributeOf(doc, v, "MaxEntriesReturned", mut a)?;
             max = parseCount(a.view(), 100);
         }
         null => {}
@@ -200,13 +200,13 @@ async fn findItem(
     var uids = Vector<i64>.create();
     if (folder.id > 0) {
         var params = PgParams.create();
-        mem(boundAll(mut params, account.userId, folder.id, offset, max))?;
+        boundAll(mut params, account.userId, folder.id, offset, max)?;
         var rows = PgRows.create();
         await ewsQuery(mail, sqlPage(), params, mut rows)?;
         var set = UidSet.create();
         for (r in 0..rows.rowCount()) {
             let uid = rows.int64(r, 0) ?? 0;
-            mem(uids.push(uid))?;
+            uids.push(uid)?;
             storeErr(set.add(uid))?;
         }
         storeErr(await mail.store.fetchMessages(account.userId, folder.id, set, true, mut list))?;
@@ -216,10 +216,10 @@ async fn findItem(
     beginSuccess(w, "FindItem");
     w.start("m:RootFolder");
     var n = String.create();
-    mem(n.appendNumber(offset + truncate<i64>(list.count())))?;
+    n.appendNumber(offset + truncate<i64>(list.count()))?;
     w.attribute("IndexedPagingOffset", n.view());
     var t = String.create();
-    mem(t.appendNumber(total))?;
+    t.appendNumber(total)?;
     w.attribute("TotalItemsInView", t.view());
     w.attribute("IncludesLastItemInRange", if (offset + truncate<i64>(list.count()) >= total) "true" else "false");
     w.start("t:Items");
@@ -231,7 +231,7 @@ async fn findItem(
             continue;
         }
         storeErr(rowMeta(list, row, mut meta))?;
-        mem(writeMessage(w, folder.id, list, row, meta.view(), null))?;
+        writeMessage(w, folder.id, list, row, meta.view(), null)?;
     }
     w.end();
     w.end();
@@ -314,15 +314,13 @@ async fn contentOf(
     into.clear();
     match (read) {
         Some(bytes) => {
-            mem(into.extend(bytes.view()))?;
+            into.extend(bytes.view())?;
             return Ok();
         }
         null => {}
     }
-    mem(
-        into.extend(
-            "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n(The message's content is not available.)\r\n".bytes(),
-        ),
+    into.extend(
+        "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n(The message's content is not available.)\r\n".bytes(),
     )?;
     return Ok();
 }
@@ -355,13 +353,13 @@ async fn getItem(
 ) -> Result<void, EwsError> {
     // MIME content unless the client asked for ids only and no MIME (the C# server sent it for the default shapes).
     var shape = String.create();
-    mem(localText(doc, op, "BaseShape", mut shape))?;
+    localText(doc, op, "BaseShape", mut shape)?;
     var includeMime = String.create();
-    mem(localText(doc, op, "IncludeMimeContent", mut includeMime))?;
+    localText(doc, op, "IncludeMimeContent", mut includeMime)?;
     let withMime = includeMime.view() == "true" || (shape.view() != "IdOnly" && includeMime.view() != "false");
     let ids = findLocal(doc, op, "ItemIds") ?? op;
     var items = Vector<[i64; 2]>.create();
-    mem(requestedItems(doc, ids, mut items))?;
+    requestedItems(doc, ids, mut items)?;
     beginEnvelope(w, "GetItem");
     if (items.length == 0) {
         failure(w, "GetItem", "ErrorItemNotFound", "No items specified");
@@ -388,7 +386,7 @@ async fn getItem(
         }
         beginSuccess(w, "GetItem");
         w.start("m:Items");
-        mem(writeMessage(w, item[0], list, 0, meta.view(), if (withMime) content.view() else null))?;
+        writeMessage(w, item[0], list, 0, meta.view(), if (withMime) content.view() else null)?;
         w.end();
         w.end();
     }
@@ -547,10 +545,10 @@ async fn syncFolderItems(
         }
     };
     var stateText = String.create();
-    mem(localText(doc, op, "SyncState", mut stateText))?;
+    localText(doc, op, "SyncState", mut stateText)?;
     let read = match (readItemState(stateText.view())) {
         Ok(s) => s,
-        Err(_) => { return Err(EwsError.OutOfMemory); }
+        Err(_) => { return Err(EwsError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     var state = match (read) {
         Some(s) => s,
@@ -562,7 +560,7 @@ async fn syncFolderItems(
         }
     };
     var maxText = String.create();
-    mem(localText(doc, op, "MaxChangesReturned", mut maxText))?;
+    localText(doc, op, "MaxChangesReturned", mut maxText)?;
     var budget = parseCount(maxText.view(), 100);
     if (budget <= 0 || budget > 512) {
         budget = 512;
@@ -579,12 +577,12 @@ async fn syncFolderItems(
     }
     var present = Vector<i64>.create();
     for (i in 0..all.count()) {
-        mem(present.push(all.uid(i)))?;
+        present.push(all.uid(i))?;
     }
     var deletes = Vector<i64>.create();
     for (u in state.uids.view()) {
         if (!hasUid(present, u)) {
-            mem(deletes.push(u))?;
+            deletes.push(u)?;
         }
     }
     // Updates by modseq, oldest change first, so a cut-off state can resume from the last one sent.
@@ -592,9 +590,9 @@ async fn syncFolderItems(
     var creates = Vector<usize>.create();
     for (i in 0..all.count()) {
         if (!hasUid(state.uids, all.uid(i))) {
-            mem(creates.push(i))?;
+            creates.push(i)?;
         } else if (all.modseq(i) > state.modseq || (all.modseq(i) == state.modseq && all.uid(i) > state.after)) {
-            mem(updates.push(i))?;
+            updates.push(i)?;
         }
     }
     for (i in 1..updates.length) {
@@ -622,11 +620,11 @@ async fn syncFolderItems(
             }
         }
         if (!gone) {
-            mem(kept.push(u))?;
+            kept.push(u)?;
         }
     }
     for (k in 0..emitCreates) {
-        mem(kept.push(all.uid(creates[k])))?;
+        kept.push(all.uid(creates[k]))?;
     }
     for (i in 1..kept.length) {
         var j = i;
@@ -651,7 +649,7 @@ async fn syncFolderItems(
         after = all.uid(last);
     }
     var next = String.create();
-    mem(writeItemState(folder.uidValidity, modseq, after, kept, mut next))?;
+    writeItemState(folder.uidValidity, modseq, after, kept, mut next)?;
     // The emitted creates and updates, with their summaries.
     var wanted = UidSet.create();
     for (k in 0..emitUpdates) {
@@ -671,7 +669,7 @@ async fn syncFolderItems(
     w.start("m:Changes");
     var id = String.create();
     for (k in 0..emitDeletes) {
-        mem(itemId(folder.id, deletes[k], mut id))?;
+        itemId(folder.id, deletes[k], mut id)?;
         w.start("t:Delete");
         w.start("t:ItemId");
         w.attribute("Id", id.view());
@@ -687,7 +685,7 @@ async fn syncFolderItems(
         }
         storeErr(rowMeta(full, row, mut meta))?;
         w.start(if (k < emitUpdates) "t:Update" else "t:Create");
-        mem(writeMessage(w, folder.id, full, row, meta.view(), null))?;
+        writeMessage(w, folder.id, full, row, meta.view(), null)?;
         w.end();
     }
     w.end();
@@ -752,7 +750,7 @@ async fn updateItem(
     w: borrow mut XmlWriter,
 ) -> Result<void, EwsError> {
     var changes = Vector<usize>.create();
-    mem(findAllLocal(doc, op, "ItemChange", mut changes))?;
+    findAllLocal(doc, op, "ItemChange", mut changes)?;
     beginEnvelope(w, "UpdateItem");
     if (changes.length == 0) {
         success(w, "UpdateItem");
@@ -788,13 +786,13 @@ async fn updateItem(
         var replaceKeywords = false;
         var newKeywords = String.create();
         let updates = findLocal(doc, c, "Updates") ?? c;
-        mem(doc.children(updates, mut fields))?;
+        doc.children(updates, mut fields)?;
         for (f in fields.view()) {
             let kind = doc.localName(f);
-            mem(fieldOf(doc, f, mut field))?;
+            fieldOf(doc, f, mut field)?;
             let removing = kind == "DeleteItemField".bytes();
             if (field.view() == "message:IsRead") {
-                mem(localText(doc, f, "IsRead", mut value))?;
+                localText(doc, f, "IsRead", mut value)?;
                 if (!removing && value.view() == "true") {
                     change.add = change.add | FLAG_SEEN;
                     change.remove = change.remove & (FLAG_SEEN ^ 0xffff);
@@ -803,7 +801,7 @@ async fn updateItem(
                     change.add = change.add & (FLAG_SEEN ^ 0xffff);
                 }
             } else if (field.view() == "item:Flag") {
-                mem(localText(doc, f, "FlagStatus", mut value))?;
+                localText(doc, f, "FlagStatus", mut value)?;
                 if (!removing && value.view() == "Flagged") {
                     change.add = change.add | FLAG_FLAGGED;
                 } else {
@@ -812,33 +810,33 @@ async fn updateItem(
             } else if (field.view() == "item:Categories") {
                 replaceKeywords = true;
                 if (kind == "AppendToItemField".bytes()) {
-                    mem(newKeywords.append(current.keywords(0)))?;
+                    newKeywords.append(current.keywords(0))?;
                 }
                 if (!removing) {
                     var strings = Vector<usize>.create();
-                    mem(findAllLocal(doc, f, "String", mut strings))?;
+                    findAllLocal(doc, f, "String", mut strings)?;
                     for (s in strings.view()) {
-                        mem(keywordOf(doc.trimmed(s), mut keyword))?;
+                        keywordOf(doc.trimmed(s), mut keyword)?;
                         if (keyword.length > 0) {
                             if (newKeywords.length > 0) {
-                                mem(newKeywords.append(" "))?;
+                                newKeywords.append(" ")?;
                             }
-                            mem(newKeywords.append(keyword.view()))?;
+                            newKeywords.append(keyword.view())?;
                         }
                     }
                 }
             }
         }
         if (replaceKeywords) {
-            mem(change.removeKeywords.append(current.keywords(0)))?;
-            mem(change.addKeywords.append(newKeywords.view()))?;
+            change.removeKeywords.append(current.keywords(0))?;
+            change.addKeywords.append(newKeywords.view())?;
         }
         var after = MessageList.create();
         if (change.add != 0 || change.remove != 0 || replaceKeywords) {
             if (replaceKeywords) {
                 // Remove the old set first, then add the new: one change cannot do both for the same keyword.
                 var removal = FlagChange.create();
-                mem(removal.removeKeywords.append(current.keywords(0)))?;
+                removal.removeKeywords.append(current.keywords(0))?;
                 storeErr(await mail.store.setFlags(account.userId, target[0], set, removal, mut after))?;
                 change.removeKeywords.clear();
             }
@@ -848,7 +846,7 @@ async fn updateItem(
         storeErr(await mail.store.fetchMessages(account.userId, target[0], set, false, mut now))?;
         beginSuccess(w, "UpdateItem");
         if (now.count() > 0) {
-            mem(writeIdOnly(w, target[0], target[1], now.flags(0), now.keywords(0)))?;
+            writeIdOnly(w, target[0], target[1], now.flags(0), now.keywords(0))?;
         }
         w.start("m:ConflictResults");
         w.element("t:Count", "0");
@@ -882,10 +880,10 @@ async fn deleteItem(
     w: borrow mut XmlWriter,
 ) -> Result<void, EwsError> {
     var kind = String.create();
-    mem(attributeOf(doc, op, "DeleteType", mut kind))?;
+    attributeOf(doc, op, "DeleteType", mut kind)?;
     let toTrash = kind.length == 0 || kind.view() == "MoveToDeletedItems";
     var items = Vector<[i64; 2]>.create();
-    mem(requestedItems(doc, op, mut items))?;
+    requestedItems(doc, op, mut items)?;
     var trashId: i64 = 0;
     if (toTrash) {
         match (await specialFolder(mail, account.userId, "\\Trash", "Trash")?) {
@@ -947,7 +945,7 @@ async fn transferItem(
     }
     let ids = findLocal(doc, op, "ItemIds") ?? op;
     var items = Vector<[i64; 2]>.create();
-    mem(requestedItems(doc, ids, mut items))?;
+    requestedItems(doc, ids, mut items)?;
     if (items.length == 0) {
         failure(w, name, "ErrorItemNotFound", "No items specified");
     }
@@ -965,7 +963,7 @@ async fn transferItem(
                 failure(w, name, "ErrorItemNotFound", "Item not found");
                 continue;
             }
-            Err(StoreError.OutOfMemory) => { return Err(EwsError.OutOfMemory); }
+            Err(StoreError.OutOfMemory(e)) => { return Err(EwsError.OutOfMemory(e)); }
             Err(_) => { return Err(EwsError.Unavailable); }
         }
         if (result.target.length == 0) {
@@ -975,7 +973,7 @@ async fn transferItem(
         }
         beginSuccess(w, name);
         var id = String.create();
-        mem(itemId(destination, result.target[0], mut id))?;
+        itemId(destination, result.target[0], mut id)?;
         w.start("m:Items");
         w.start("t:Message");
         w.start("t:ItemId");

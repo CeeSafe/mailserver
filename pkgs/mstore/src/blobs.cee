@@ -26,11 +26,11 @@ public struct BlobStore {
         while (end > 1 && root.bytes()[end - 1] == '/') {
             end -= 1;
         }
-        grown(store.directory.append(root[0..end]))?;
+        store.directory.append(root[0..end])?;
         var tmp = String.create();
-        grown(tmp.append(store.directory.view()))?;
-        grown(tmp.append("/tmp"))?;
-        filed(Files.makeDirectories(tmp.view()))?;
+        tmp.append(store.directory.view())?;
+        tmp.append("/tmp")?;
+        Files.makeDirectories(tmp.view())?;
         return Ok(store);
     }
 
@@ -45,12 +45,12 @@ public struct BlobStore {
             Err(_) => { return Err(StoreError.Invalid); }
         }
         var temp = Vector<u8>.create();
-        grown(temp.extend(this.directory.view().bytes()))?;
-        grown(temp.extend("/tmp/".bytes()))?;
-        grown(Hex.encode(name[..], mut temp))?;
-        grown(temp.extend(".part".bytes()))?;
+        temp.extend(this.directory.view().bytes())?;
+        temp.extend("/tmp/".bytes())?;
+        Hex.encode(name[..], mut temp)?;
+        temp.extend(".part".bytes())?;
         var path = String.create();
-        grown(path.append(StringView.fromUtf8(temp.view())!))?;
+        path.append(StringView.fromUtf8(temp.view())!)?;
         let file = match (RawFile.createNew(path.view())) {
             Ok(f) => f,
             Err(e) => { return Err(StoreError.File(e)); }
@@ -76,17 +76,17 @@ public struct BlobStore {
             return Err(StoreError.Invalid);
         }
         var bytes = Vector<u8>.create();
-        grown(bytes.extend(this.directory.view().bytes()))?;
-        grown(bytes.pushBE(0x2fu8))?; // '/'
-        grown(Hex.encode(hash[0..1], mut bytes))?;
-        grown(bytes.pushBE(0x2fu8))?;
-        grown(Hex.encode(hash[1..2], mut bytes))?;
+        bytes.extend(this.directory.view().bytes())?;
+        bytes.pushBE(0x2fu8)?; // '/'
+        Hex.encode(hash[0..1], mut bytes)?;
+        bytes.pushBE(0x2fu8)?;
+        Hex.encode(hash[1..2], mut bytes)?;
         if (!directory) {
-            grown(bytes.pushBE(0x2fu8))?;
-            grown(Hex.encode(hash, mut bytes))?;
+            bytes.pushBE(0x2fu8)?;
+            Hex.encode(hash, mut bytes)?;
         }
         out.clear();
-        return grown(out.append(StringView.fromUtf8(bytes.view())!));
+        return Ok(out.append(StringView.fromUtf8(bytes.view())!)?);
     }
 
     /// Opens the blob `hash` for reading.
@@ -104,8 +104,8 @@ public struct BlobStore {
     /// delivery takes that long.
     public fn sweepTemporary(borrow this, maxAgeSeconds: i64) -> Result<usize, StoreError> {
         var tmp = String.create();
-        grown(tmp.append(this.directory.view()))?;
-        grown(tmp.append("/tmp"))?;
+        tmp.append(this.directory.view())?;
+        tmp.append("/tmp")?;
         let names = match (Directory.list(tmp.view())) {
             Ok(n) => n,
             Err(_) => { return Err(StoreError.File(FileError.Denied)); }
@@ -119,9 +119,9 @@ public struct BlobStore {
                 continue;
             }
             path.clear();
-            grown(path.append(tmp.view()))?;
-            grown(path.append("/"))?;
-            grown(path.append(name))?;
+            path.append(tmp.view())?;
+            path.append("/")?;
+            path.append(name)?;
             match (Files.modifiedSeconds(path.view())) {
                 Ok(when) => {
                     if (now - when >= maxAgeSeconds) {
@@ -171,7 +171,7 @@ public struct BlobWriter {
             return Err(StoreError.Invalid);
         }
         this.hasher.update(bytes);
-        filed(this.file.write(bytes))?;
+        this.file.write(bytes)?;
         this.length += bytes.length as u64;
         return Ok();
     }
@@ -182,7 +182,7 @@ public struct BlobWriter {
         if (this.state != 0) {
             return Err(StoreError.Invalid);
         }
-        filed(this.file.sync())?;
+        this.file.sync()?;
         this.digest = this.hasher.finish();
         this.state = 1;
         return Ok();
@@ -219,11 +219,11 @@ public struct BlobWriter {
         }
         var directory = String.create();
         store.pathOf(this.digest[..], true, mut directory)?;
-        filed(Files.makeDirectories(directory.view()))?;
+        Files.makeDirectories(directory.view())?;
         var path = String.create();
         store.pathOf(this.digest[..], false, mut path)?;
-        filed(Files.rename(this.temp.view(), path.view()))?;
+        Files.rename(this.temp.view(), path.view())?;
         this.state = 2;
-        return filed(Files.syncDirectory(directory.view()));
+        return Ok(Files.syncDirectory(directory.view())?);
     }
 }

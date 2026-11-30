@@ -287,13 +287,6 @@ async fn converse(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut 
 
 fn reply(wire: borrow mut Wire, text: StringView) -> Result<void, WireError> => wire.reply(text);
 
-fn grown(outcome: Result<void, AllocError>) -> Result<void, WireError> {
-    match (outcome) {
-        Ok() => { return Ok(); }
-        Err(_) => { return Err(WireError.OutOfMemory); }
-    }
-}
-
 /// The text after the verb, without surrounding spaces.
 fn argument<region a>(line: Slice<a, u8>, command: Command) -> Slice<a, u8> {
     var start = command.argsAt;
@@ -325,7 +318,7 @@ fn hello(
         if (s.helo.length >= 255) {
             break;
         }
-        grown(s.helo.push(if (c > 0x20 && c < 0x7f) c else 0x3f))?;
+        s.helo.push(if (c > 0x20 && c < 0x7f) c else 0x3f)?;
     }
     s.greeted = true;
     let host = ctx.settings.hostname.view();
@@ -335,20 +328,20 @@ fn hello(
         return wire.send("\r\n".bytes());
     }
     var out = Vector<u8>.create();
-    grown(out.extend("250-".bytes()))?;
-    grown(out.extend(host.bytes()))?;
-    grown(out.extend(" Hello ".bytes()))?;
-    grown(out.extend(s.helo.view()))?;
-    grown(out.extend("\r\n250-PIPELINING\r\n250-SIZE ".bytes()))?;
-    grown(appendDecimal(mut out, ctx.settings.maxMessageSize))?;
-    grown(out.extend("\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n".bytes()))?;
+    out.extend("250-".bytes())?;
+    out.extend(host.bytes())?;
+    out.extend(" Hello ".bytes())?;
+    out.extend(s.helo.view())?;
+    out.extend("\r\n250-PIPELINING\r\n250-SIZE ".bytes())?;
+    appendDecimal(mut out, ctx.settings.maxMessageSize)?;
+    out.extend("\r\n250-8BITMIME\r\n250-ENHANCEDSTATUSCODES\r\n".bytes())?;
     if (ctx.hasTls() && !wire.isTls()) {
-        grown(out.extend("250-STARTTLS\r\n".bytes()))?;
+        out.extend("250-STARTTLS\r\n".bytes())?;
     }
     if (isSubmission(s.mode) && s.userId == 0 && (wire.isTls() || ctx.settings.plaintextAuth)) {
-        grown(out.extend("250-AUTH PLAIN LOGIN\r\n".bytes()))?;
+        out.extend("250-AUTH PLAIN LOGIN\r\n".bytes())?;
     }
-    grown(out.extend("250 SMTPUTF8\r\n".bytes()))?;
+    out.extend("250 SMTPUTF8\r\n".bytes())?;
     return wire.send(out.view());
 }
 
@@ -416,7 +409,7 @@ async fn handleAuth(
     }
     // The guard first, so that a blocked address is refused before the SASL exchange.
     var keyBytes = Vector<u8>.create();
-    grown(guardKey(s.peer, mut keyBytes))?;
+    guardKey(s.peer, mut keyBytes)?;
     if (await loginBlocked(ctx.login, ctx.store, s.peer)) {
         await logLine(s, "auth refused, blocked:", keyBytes.view());
         wire.reply("454 4.7.0 Temporary authentication failure")?;
@@ -431,7 +424,7 @@ async fn handleAuth(
     var initial = Vector<u8>.create();
     var hasInitial = false;
     if (space < args.length) {
-        grown(initial.extend(args[space + 1..]))?;
+        initial.extend(args[space + 1..])?;
         hasInitial = true;
     }
     var user = Vector<u8>.create();
@@ -447,25 +440,25 @@ async fn handleAuth(
         }
         wellFormed = match (decodePlain(initial.view(), mut user, mut password)) {
             Ok(b) => b,
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         };
     } else if (mechanism.equalsIgnoreAsciiCase("LOGIN".bytes())) {
         var text = Vector<u8>.create();
         if (hasInitial) {
-            grown(text.extend(initial.view()))?;
+            text.extend(initial.view())?;
         } else if (!(await saslLine(ctx, wire, "334 VXNlcm5hbWU6", mut text)?)) {
             return Ok(true);
         }
         let userOk = match (decodeLoginLine(text.view(), mut user)) {
             Ok(b) => b,
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         };
         if (!(await saslLine(ctx, wire, "334 UGFzc3dvcmQ6", mut text)?)) {
             return Ok(true);
         }
         let passwordOk = match (decodeLoginLine(text.view(), mut password)) {
             Ok(b) => b,
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         };
         wellFormed = userOk && passwordOk && user.length > 0;
     } else {
@@ -488,7 +481,7 @@ async fn handleAuth(
         Ok(userId) => {
             s.userId = userId;
             s.userEmail.clear();
-            grown(s.userEmail.extend(email.view()))?;
+            s.userEmail.extend(email.view())?;
             wire.reply("235 2.7.0 Authentication successful")?;
             return Ok(true);
         }
@@ -575,7 +568,7 @@ fn mail(
         }
     }
     s.sender.clear();
-    grown(s.sender.extend(address))?;
+    s.sender.extend(address)?;
     s.declaredSize = path.size;
     s.inMail = true;
     return wire.reply("250 2.1.0 OK");
@@ -615,14 +608,14 @@ async fn recipient(
             mut original,
         )) {
             Ok(b) => b,
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         };
         if (reversed) {
             var copy = String.create();
-            grown(copy.append(StringView.fromUtf8(original.view())!))?;
-            grown(s.remotes.push(copy))?;
+            copy.append(StringView.fromUtf8(original.view())!)?;
+            s.remotes.push(copy)?;
             if (s.recipients == 0) {
-                grown(s.firstRecipient.extend(address.bytes()))?;
+                s.firstRecipient.extend(address.bytes())?;
             }
             s.recipients += 1;
             return wire.reply("250 2.1.5 OK");
@@ -654,10 +647,10 @@ async fn recipient(
                 email: String.create(),
                 script: String.create(),
             };
-            grown(target.rcpt.extend(address.bytes()))?;
-            grown(target.email.append(to.address.view()))?;
-            grown(target.script.append(to.script.view()))?;
-            grown(s.locals.push(target))?;
+            target.rcpt.extend(address.bytes())?;
+            target.email.append(to.address.view())?;
+            target.script.append(to.script.view())?;
+            s.locals.push(target)?;
         }
     } else if (to.isRemote() || (to.isNotLocal() && s.userId != 0)) {
         // A forwarding alias, or relaying for an authenticated user: queued for the relay. A user writing to an
@@ -669,7 +662,7 @@ async fn recipient(
                     wire.send("550 5.1.1 This address bounced recently and is not tried again for now: ".bytes())?;
                     var clean = Vector<u8>.create();
                     for (c in reason.view().bytes()) {
-                        grown(clean.push(if (c < 0x20 || c == 0x7f) 0x20 else c))?;
+                        clean.push(if (c < 0x20 || c == 0x7f) 0x20 else c)?;
                     }
                     wire.send(clean.view())?;
                     return wire.send("\r\n".bytes());
@@ -680,18 +673,18 @@ async fn recipient(
         }
         var copy = String.create();
         if (to.isRemote()) {
-            grown(copy.append(to.address.view()))?;
+            copy.append(to.address.view())?;
         } else {
-            grown(copy.append(address))?;
+            copy.append(address)?;
         }
-        grown(s.remotes.push(copy))?;
+        s.remotes.push(copy)?;
     } else if (to.isUnknownUser()) {
         return wire.reply("550 5.1.1 User unknown");
     } else {
         return wire.reply("550 5.7.1 Relay access denied");
     }
     if (s.recipients == 0) {
-        grown(s.firstRecipient.extend(address.bytes()))?;
+        s.firstRecipient.extend(address.bytes())?;
     }
     s.recipients += 1;
     return wire.reply("250 2.1.5 OK");
@@ -1055,12 +1048,12 @@ async fn data(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut Sess
         Err(_) => {}
     }
     var id = Vector<u8>.create();
-    grown(Hex.encode(idBytes[..], mut id))?;
+    Hex.encode(idBytes[..], mut id)?;
     var spoolPath = String.create();
-    grown(spoolPath.append(ctx.store.blobs().root()))?;
-    grown(spoolPath.append("/tmp/"))?;
-    grown(spoolPath.append(StringView.fromUtf8(id.view())!))?;
-    grown(spoolPath.append(".spool.part"))?; // .part: swept like an abandoned blob if the server dies
+    spoolPath.append(ctx.store.blobs().root())?;
+    spoolPath.append("/tmp/")?;
+    spoolPath.append(StringView.fromUtf8(id.view())!)?;
+    spoolPath.append(".spool.part")?; // .part: swept like an abandoned blob if the server dies
     let verify = !isSubmission(s.mode) && ctx.resolver != null;
     let spamCheck = !isSubmission(s.mode) && ctx.scan.spamd != null;
     var sink = DataSink {
@@ -1148,7 +1141,7 @@ async fn data(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut Sess
         var report = AuthReport.create();
         let resolver = match (borrow ctx.resolver) {
             Some(r) => r,
-            null => { return Err(WireError.OutOfMemory); }
+            null => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         };
         let senderText = StringView.fromUtf8(s.sender.view())!;
         let heloText = StringView.fromUtf8(s.helo.view())!;
@@ -1163,7 +1156,7 @@ async fn data(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut Sess
             mut report,
         )) {
             Ok() => {}
-            Err(_) => { return Err(WireError.OutOfMemory); }
+            Err(_) => { return Err(WireError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         match (report.dmarc.disposition) {
             DmarcPolicy.Reject => {
@@ -1175,7 +1168,7 @@ async fn data(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut Sess
             DmarcPolicy.Quarantine => { quarantine = true; }
             DmarcPolicy.None => {}
         }
-        grown(authenticationResults(ctx.settings.hostname.view(), report, mut prefix))?;
+        authenticationResults(ctx.settings.hostname.view(), report, mut prefix)?;
     }
     // Spam (port 25 only): scored, sent to Junk at the junk score, refused at the reject score. A scanner that
     // fails leaves the message unscored: spam is never a reason to refuse mail on a technicality.
@@ -1197,7 +1190,7 @@ async fn data(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut Sess
                             scored = true;
                             if (score.tenths >= ctx.scan.rejectTenths) {
                                 var detail = Vector<u8>.create();
-                                grown(appendTenths(mut detail, score.tenths))?;
+                                appendTenths(mut detail, score.tenths)?;
                                 await logLine(s, "spam rejected, score", detail.view());
                                 await sink.dropSpool();
                                 resetTransaction(s);
@@ -1207,15 +1200,15 @@ async fn data(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut Sess
                             if (isSpam) {
                                 quarantine = true;
                             }
-                            grown(prefix.extend("X-Spam-Score: ".bytes()))?;
-                            grown(appendTenths(mut prefix, score.tenths))?;
-                            grown(prefix.extend("\r\nX-Spam-Status: ".bytes()))?;
-                            grown(prefix.extend(if (isSpam) "Yes".bytes() else "No".bytes()))?;
-                            grown(prefix.extend(", score=".bytes()))?;
-                            grown(appendTenths(mut prefix, score.tenths))?;
-                            grown(prefix.extend(" required=".bytes()))?;
-                            grown(appendTenths(mut prefix, ctx.scan.junkTenths))?;
-                            grown(prefix.extend("\r\n".bytes()))?;
+                            prefix.extend("X-Spam-Score: ".bytes())?;
+                            appendTenths(mut prefix, score.tenths)?;
+                            prefix.extend("\r\nX-Spam-Status: ".bytes())?;
+                            prefix.extend(if (isSpam) "Yes".bytes() else "No".bytes())?;
+                            prefix.extend(", score=".bytes())?;
+                            appendTenths(mut prefix, score.tenths)?;
+                            prefix.extend(" required=".bytes())?;
+                            appendTenths(mut prefix, ctx.scan.junkTenths)?;
+                            prefix.extend("\r\n".bytes())?;
                         } else {
                             ctx.spamdBreaker.failed(now);
                         }
@@ -1226,7 +1219,7 @@ async fn data(ctx: borrow SmtpContext, wire: borrow mut Wire, s: borrow mut Sess
         }
         null => {}
     }
-    grown(receivedHeader(ctx, wire, s, id.view(), mut prefix))?;
+    receivedHeader(ctx, wire, s, id.view(), mut prefix)?;
     var writer = Vector<BlobWriter>.create();
     var index = MessageIndex.create();
     var sieveHeader = Vector<u8>.create();
@@ -1304,7 +1297,7 @@ async fn deliver(
     var meta = Vector<u8>.create();
     match (encodeMeta(index, mut renderer, mut meta)) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     let now = Clock.unixMillis();
     var targets = Vector<Delivery>.create();
@@ -1342,11 +1335,11 @@ async fn deliver(
         var d = Delivery.to(s.locals[i].userId, mailbox, now);
         match (d.meta.extend(meta.view())) {
             Ok() => {}
-            Err(_) => { return Err(StoreError.OutOfMemory); }
+            Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         match (targets.push(d)) {
             Ok() => {}
-            Err(_) => { return Err(StoreError.OutOfMemory); }
+            Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
         }
     }
     if (isSubmission(s.mode)) {
@@ -1357,11 +1350,11 @@ async fn deliver(
                 d.flags = FLAG_SEEN;
                 match (d.meta.extend(meta.view())) {
                     Ok() => {}
-                    Err(_) => { return Err(StoreError.OutOfMemory); }
+                    Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
                 }
                 match (targets.push(d)) {
                     Ok() => {}
-                    Err(_) => { return Err(StoreError.OutOfMemory); }
+                    Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
                 }
             }
             null => {}
@@ -1391,23 +1384,23 @@ async fn deliver(
                 mut rewritten,
             )) {
                 Ok(b) => b,
-                Err(_) => { return Err(StoreError.OutOfMemory); }
+                Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
             };
         }
     }
     match (outbound.sender.append(StringView.fromUtf8(if (useSrs) rewritten.view() else s.sender.view())!)) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     for (i in 0..s.remotes.length) {
         var r = String.create();
         match (r.append(s.remotes[i].view())) {
             Ok() => {}
-            Err(_) => { return Err(StoreError.OutOfMemory); }
+            Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         match (outbound.recipients.push(r)) {
             Ok() => {}
-            Err(_) => { return Err(StoreError.OutOfMemory); }
+            Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
         }
     }
     outbound.userId = s.userId;

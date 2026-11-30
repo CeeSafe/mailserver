@@ -364,7 +364,7 @@ async fn logFailure(client: borrow AcmeClient, e: AcmeError) {
         AcmeError.TimedOut => "the CA took too long",
         AcmeError.Key => "the key could not sign",
         AcmeError.Cancelled => "cancelled",
-        AcmeError.OutOfMemory => "out of memory",
+        AcmeError.OutOfMemory(_) => "out of memory",
     };
     let built = match (line.append("mailserver: ACME: ")) {
         Ok() => match (line.append(what)) {

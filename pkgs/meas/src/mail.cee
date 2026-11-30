@@ -76,9 +76,9 @@ async fn loadMessage(
         return Ok(false);
     }
     var scanner = MimeScanner.create();
-    mem(scanner.feed(bytes.view()))?;
+    scanner.feed(bytes.view())?;
     var index = MessageIndex.create();
-    mem(scanner.finish(mut index))?;
+    scanner.finish(mut index)?;
     into.bytes = bytes;
     into.index = index;
     return Ok(true);
@@ -88,9 +88,9 @@ fn emptyMessage() -> LoadedMessage => LoadedMessage { bytes: Vector<u8>.create()
 
 fn twoDigits(into: borrow mut String, v: i64) -> Result<void, EasFail> {
     if (v < 10) {
-        mem(into.append("0"))?;
+        into.append("0")?;
     }
-    return mem(into.appendNumber(v));
+    return Ok(into.appendNumber(v)?);
 }
 
 /// `2026-11-06T09:30:00.000Z` for a time in milliseconds since the epoch.
@@ -100,18 +100,18 @@ fn isoTime(millis: i64, into: borrow mut String) -> Result<void, EasFail> {
     let days = (if (seconds >= 0) seconds else seconds - 86399) / 86400;
     let rest = seconds - days * 86400;
     let ymd = civilFromDays(days);
-    mem(into.appendNumber(ymd[0]))?;
-    mem(into.append("-"))?;
+    into.appendNumber(ymd[0])?;
+    into.append("-")?;
     twoDigits(into, ymd[1])?;
-    mem(into.append("-"))?;
+    into.append("-")?;
     twoDigits(into, ymd[2])?;
-    mem(into.append("T"))?;
+    into.append("T")?;
     twoDigits(into, rest / 3600)?;
-    mem(into.append(":"))?;
+    into.append(":")?;
     twoDigits(into, rest / 60 % 60)?;
-    mem(into.append(":"))?;
+    into.append(":")?;
     twoDigits(into, rest % 60)?;
-    mem(into.append(".000Z"))?;
+    into.append(".000Z")?;
     return Ok();
 }
 
@@ -124,7 +124,7 @@ fn decodedHeader(
 ) -> Result<void, EasFail> {
     into.clear();
     match (headerOf(m.index, part, name)) {
-        Some(v) => { mem(decodeHeader(v, into))?; }
+        Some(v) => { decodeHeader(v, into)?; }
         null => {}
     }
     return Ok();
@@ -153,7 +153,7 @@ fn displayTo(m: borrow LoadedMessage, into: borrow mut Vector<u8>) -> Result<voi
         null => { return Ok(); }
     };
     var list = AddressList.create();
-    mem(parseAddressList(raw, mut list))?;
+    parseAddressList(raw, mut list)?;
     for (i in 0..list.count()) {
         let mailbox = list.mailbox(i);
         let host = list.host(i);
@@ -161,14 +161,14 @@ fn displayTo(m: borrow LoadedMessage, into: borrow mut Vector<u8>) -> Result<voi
             continue; // a group's start or end
         }
         if (into.length > 0) {
-            mem(into.extend("; ".bytes()))?;
+            into.extend("; ".bytes())?;
         }
         match (list.name(i)) {
-            Some(n) => { mem(decodeHeader(n, into))?; }
+            Some(n) => { decodeHeader(n, into)?; }
             null => {
-                mem(into.extend(mailbox ?? "".bytes()))?;
-                mem(into.push(0x40))?;
-                mem(into.extend(host ?? "".bytes()))?;
+                into.extend(mailbox ?? "".bytes())?;
+                into.push(0x40)?;
+                into.extend(host ?? "".bytes())?;
             }
         }
     }
@@ -217,7 +217,7 @@ fn partInfo(m: borrow LoadedMessage, part: usize) -> Result<PartInfo, EasFail> {
     let typed = match (headerOf(m.index, part, "Content-Type")) {
         Some(v) => match (parseMediaType(v, mut media)) {
             Ok(t) => t,
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         },
         null => false,
     };
@@ -225,7 +225,7 @@ fn partInfo(m: borrow LoadedMessage, part: usize) -> Result<PartInfo, EasFail> {
     let disposed = match (headerOf(m.index, part, "Content-Disposition")) {
         Some(v) => match (parseDisposition(v, mut disposition)) {
             Ok(t) => t,
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         },
         null => false,
     };
@@ -272,7 +272,7 @@ fn partText(m: borrow LoadedMessage, part: usize, strip: bool, into: borrow mut 
     let body = m.bytes.view()[truncate<usize>(p.bodyStart)..truncate<usize>(p.bodyEnd)];
     match (appendPartText(header, body, strip, 64 * 1024 * 1024, into)) {
         Ok(_) => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     return Ok();
 }
@@ -344,11 +344,11 @@ fn attachmentName(m: borrow LoadedMessage, part: usize, into: borrow mut Vector<
             var d = MediaType.create();
             if (match (parseDisposition(v, mut d)) {
                 Ok(t) => t,
-                Err(_) => { return Err(EasFail.Memory); }
+                Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
             }) {
                 if (match (decodeParam(d.params, "filename", into)) {
                     Ok(b) => b,
-                    Err(_) => { return Err(EasFail.Memory); }
+                    Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
                 }) {
                     return Ok();
                 }
@@ -361,11 +361,11 @@ fn attachmentName(m: borrow LoadedMessage, part: usize, into: borrow mut Vector<
             var t = MediaType.create();
             if (match (parseMediaType(v, mut t)) {
                 Ok(b) => b,
-                Err(_) => { return Err(EasFail.Memory); }
+                Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
             }) {
                 if (match (decodeParam(t.params, "name", into)) {
                     Ok(b) => b,
-                    Err(_) => { return Err(EasFail.Memory); }
+                    Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
                 }) {
                     return Ok();
                 }
@@ -373,7 +373,7 @@ fn attachmentName(m: borrow LoadedMessage, part: usize, into: borrow mut Vector<
         }
         null => {}
     }
-    return mem(into.extend("attachment".bytes()));
+    return Ok(into.extend("attachment".bytes())?);
 }
 
 fn writeAttachments(w: borrow mut WbxmlWriter, m: borrow LoadedMessage, serverId: StringView) -> Result<void, EasFail> {
@@ -393,9 +393,9 @@ fn writeAttachments(w: borrow mut WbxmlWriter, m: borrow LoadedMessage, serverId
         }
         attachmentName(m, p, mut name)?;
         var reference = String.create();
-        mem(reference.append(serverId))?;
-        mem(reference.append(":"))?;
-        mem(reference.appendNumber(truncate<i64>(p)))?;
+        reference.append(serverId)?;
+        reference.append(":")?;
+        reference.appendNumber(truncate<i64>(p))?;
         let part = m.index.parts[p];
         var size = truncate<i64>(part.bodyEnd - part.bodyStart);
         let encoded = headerOf(m.index, p, "Content-Transfer-Encoding");
@@ -502,22 +502,22 @@ fn attachmentContent(
     let encoding = headerOf(m.index, part, "Content-Transfer-Encoding") ?? "7bit".bytes();
     match (decodeTransfer(encoding.trim(), body, body.length + 16, into)) {
         Ok(_) => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     var media = MediaType.create();
     let typed = match (headerOf(m.index, part, "Content-Type")) {
         Some(v) => match (parseMediaType(v, mut media)) {
             Ok(t) => t,
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         },
         null => false,
     };
     if (typed) {
-        mem(kind.append(StringView.fromUtf8(media.kind.view()) ?? "application"))?;
-        mem(kind.append("/"))?;
-        mem(kind.append(StringView.fromUtf8(media.subtype.view()) ?? "octet-stream"))?;
+        kind.append(StringView.fromUtf8(media.kind.view()) ?? "application")?;
+        kind.append("/")?;
+        kind.append(StringView.fromUtf8(media.subtype.view()) ?? "octet-stream")?;
     } else {
-        mem(kind.append("text/plain"))?;
+        kind.append("text/plain")?;
     }
     return Ok(true);
 }

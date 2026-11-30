@@ -18,15 +18,10 @@ import postgres.PgRows;
 
 /// Why an operation could not be answered at all (a SOAP fault, not an error response message).
 public enum EwsError {
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
     /// The store failed.
     Unavailable,
 }
-
-fn mem(r: Result<void, AllocError>) -> Result<void, EwsError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(EwsError.OutOfMemory),
-};
 
 /// Answers a request to `/EWS/Exchange.asmx`.
 public async fn serveEws(mail: borrow SmtpContext, request: borrow Request) -> Result<Response, AllocError> {
@@ -59,7 +54,7 @@ public async fn serveEws(mail: borrow SmtpContext, request: borrow Request) -> R
     let outcome = await dispatch(mail, account, doc, op, name.view(), mut w);
     match (outcome) {
         Ok() => { return xmlResponse(w); }
-        Err(EwsError.OutOfMemory) => { return faultResponse("Server", "Out of memory"); }
+        Err(EwsError.OutOfMemory(_)) => { return faultResponse("Server", "Out of memory"); }
         Err(EwsError.Unavailable) => {
             return faultResponse("Server", "The mail store is unavailable; try again later");
         }
@@ -243,7 +238,7 @@ async fn mailboxFolder(mail: borrow SmtpContext, userId: i64, id: i64) -> Result
     }
     return match (folderAt(list, 0)) {
         Ok(f) => Ok(f),
-        Err(_) => Err(EwsError.OutOfMemory),
+        Err(_) => Err(EwsError.OutOfMemory(AllocError.OutOfMemory)),
     };
 }
 
@@ -267,7 +262,7 @@ async fn specialFolder(
     }
     return match (folderAt(list, 0)) {
         Ok(f) => Ok(f),
-        Err(_) => Err(EwsError.OutOfMemory),
+        Err(_) => Err(EwsError.OutOfMemory(AllocError.OutOfMemory)),
     };
 }
 
@@ -287,11 +282,11 @@ async fn resolveFolderElement(
     element: usize,
 ) -> Result<Folder?, EwsError> {
     var id = String.create();
-    mem(attributeOf(doc, element, "Id", mut id))?;
+    attributeOf(doc, element, "Id", mut id)?;
     let userId = account.userId;
     if (doc.localName(element) == "DistinguishedFolderId".bytes()) {
         var lower = Vector<u8>.create();
-        mem(lowerAscii(id.view(), mut lower))?;
+        lowerAscii(id.view(), mut lower)?;
         let n = StringView.fromUtf8(lower.view()) ?? "";
         let virtualId: i64 =
             if (n == "root") TOP else if (n ==
@@ -303,7 +298,7 @@ async fn resolveFolderElement(
         if (virtualId != 0) {
             return match (virtualFolder(virtualId)) {
                 Ok(f) => Ok(f),
-                Err(_) => Err(EwsError.OutOfMemory),
+                Err(_) => Err(EwsError.OutOfMemory(AllocError.OutOfMemory)),
             };
         }
         if (n == "inbox") {
@@ -329,13 +324,13 @@ async fn resolveFolderElement(
     if (isTopFolderId(id.view().bytes())) {
         return match (virtualFolder(TOP)) {
             Ok(f) => Ok(f),
-            Err(_) => Err(EwsError.OutOfMemory),
+            Err(_) => Err(EwsError.OutOfMemory(AllocError.OutOfMemory)),
         };
     }
     if (isRootFolderId(id.view().bytes())) {
         return match (virtualFolder(ROOT)) {
             Ok(f) => Ok(f),
-            Err(_) => Err(EwsError.OutOfMemory),
+            Err(_) => Err(EwsError.OutOfMemory(AllocError.OutOfMemory)),
         };
     }
     match (parseFolderId(id.view().bytes())) {
@@ -346,7 +341,7 @@ async fn resolveFolderElement(
                 }
                 return match (virtualFolder(m)) {
                     Ok(f) => Ok(f),
-                    Err(_) => Err(EwsError.OutOfMemory),
+                    Err(_) => Err(EwsError.OutOfMemory(AllocError.OutOfMemory)),
                 };
             }
             // A forged id for someone else's mailbox is simply not found.
@@ -491,7 +486,7 @@ async fn getFolder(
                 }
                 beginSuccess(w, "GetFolder");
                 w.start("m:Folders");
-                mem(writeFolder(w, f, account.userId, children, folderProps(doc, op)))?;
+                writeFolder(w, f, account.userId, children, folderProps(doc, op))?;
                 w.end();
                 w.end();
             }
@@ -546,32 +541,32 @@ async fn findFolder(
     let props = folderProps(doc, op);
     let total = if (parentIsRoot) rootChildren(truncate<i64>(list.count())) else if (parentIsTop) 1 else 0;
     var count = String.create();
-    mem(count.appendNumber(total))?;
+    count.appendNumber(total)?;
     w.attribute("TotalItemsInView", count.view());
     w.attribute("IncludesLastItemInRange", "true");
     w.start("t:Folders");
     for (i in 0..list.count()) {
         let f = match (folderAt(list, i)) {
             Ok(f) => f,
-            Err(_) => { return Err(EwsError.OutOfMemory); }
+            Err(_) => { return Err(EwsError.OutOfMemory(AllocError.OutOfMemory)); }
         };
-        mem(writeFolder(w, f, account.userId, 0, props))?;
+        writeFolder(w, f, account.userId, 0, props)?;
     }
     if (parentIsRoot) {
         for (v in VIRTUAL_FOLDERS) {
             let f = match (virtualFolder(v)) {
                 Ok(f) => f,
-                Err(_) => { return Err(EwsError.OutOfMemory); }
+                Err(_) => { return Err(EwsError.OutOfMemory(AllocError.OutOfMemory)); }
             };
-            mem(writeFolder(w, f, account.userId, 0, props))?;
+            writeFolder(w, f, account.userId, 0, props)?;
         }
     }
     if (parentIsTop) {
         let f = match (virtualFolder(ROOT)) {
             Ok(f) => f,
-            Err(_) => { return Err(EwsError.OutOfMemory); }
+            Err(_) => { return Err(EwsError.OutOfMemory(AllocError.OutOfMemory)); }
         };
-        mem(writeFolder(w, f, account.userId, rootChildren(truncate<i64>(list.count())), props))?;
+        writeFolder(w, f, account.userId, rootChildren(truncate<i64>(list.count())), props)?;
     }
     w.end();
     w.end();
@@ -640,11 +635,11 @@ async fn syncFolderHierarchy(
     w: borrow mut XmlWriter,
 ) -> Result<void, EwsError> {
     var state = String.create();
-    mem(localText(doc, op, "SyncState", mut state))?;
+    localText(doc, op, "SyncState", mut state)?;
     var previous = Vector<i64>.create();
     let known = match (hierarchyState(state.view(), mut previous)) {
         Ok(k) => k,
-        Err(_) => { return Err(EwsError.OutOfMemory); }
+        Err(_) => { return Err(EwsError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     if (!known) {
         beginEnvelope(w, "SyncFolderHierarchy");
@@ -659,23 +654,23 @@ async fn syncFolderHierarchy(
     }
     var current = Vector<i64>.create();
     var raw = Vector<u8>.create();
-    mem(raw.extend("h:".bytes()))?;
+    raw.extend("h:".bytes())?;
     for (i in 0..list.count()) {
-        mem(current.push(list.id(i)))?;
+        current.push(list.id(i))?;
         if (i > 0) {
-            mem(raw.push(0x2c))?;
+            raw.push(0x2c)?;
         }
-        mem(decimal(mut raw, list.id(i)))?;
+        decimal(mut raw, list.id(i))?;
     }
     for (v in VIRTUAL_FOLDERS) {
-        mem(current.push(v))?;
+        current.push(v)?;
         if (raw.length > 2) {
-            mem(raw.push(0x2c))?;
+            raw.push(0x2c)?;
         }
-        mem(decimal(mut raw, v))?;
+        decimal(mut raw, v)?;
     }
     var next = String.create();
-    mem(base64Of(raw.view(), mut next))?;
+    base64Of(raw.view(), mut next)?;
     beginEnvelope(w, "SyncFolderHierarchy");
     beginSuccess(w, "SyncFolderHierarchy");
     w.element("m:SyncState", next.view());
@@ -686,10 +681,10 @@ async fn syncFolderHierarchy(
         if (!contains(previous, list.id(i))) {
             let f = match (folderAt(list, i)) {
                 Ok(f) => f,
-                Err(_) => { return Err(EwsError.OutOfMemory); }
+                Err(_) => { return Err(EwsError.OutOfMemory(AllocError.OutOfMemory)); }
             };
             w.start("t:Create");
-            mem(writeFolder(w, f, account.userId, 0, props))?;
+            writeFolder(w, f, account.userId, 0, props)?;
             w.end();
         }
     }
@@ -697,17 +692,17 @@ async fn syncFolderHierarchy(
         if (!contains(previous, v)) {
             let f = match (virtualFolder(v)) {
                 Ok(f) => f,
-                Err(_) => { return Err(EwsError.OutOfMemory); }
+                Err(_) => { return Err(EwsError.OutOfMemory(AllocError.OutOfMemory)); }
             };
             w.start("t:Create");
-            mem(writeFolder(w, f, account.userId, 0, props))?;
+            writeFolder(w, f, account.userId, 0, props)?;
             w.end();
         }
     }
     var id = String.create();
     for (p in previous.view()) {
         if (!contains(current, p)) {
-            mem(folderId(p, mut id))?;
+            folderId(p, mut id)?;
             w.start("t:Delete");
             w.start("t:FolderId");
             w.attribute("Id", id.view());

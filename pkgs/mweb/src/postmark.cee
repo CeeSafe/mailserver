@@ -721,13 +721,13 @@ async fn deliverMail(
     let made: Result<BlobWriter, StoreError> = await Async.blocking(() => pmWriteBlob(blobs, bytes));
     var writer = match (made) {
         Ok(w) => w,
-        Err(StoreError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+        Err(StoreError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
         Err(_) => { return Ok(false); }
     };
     var done = Vector<Delivered>.create();
     match (await store.accept(mut writer, targets, outbound, mut done)) {
         Ok(_) => {}
-        Err(StoreError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+        Err(StoreError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
         Err(_) => { return Ok(false); }
     }
     // Events: "queued" came with the queue row when there are remote recipients; local ones are delivered already.

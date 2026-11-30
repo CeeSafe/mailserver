@@ -28,17 +28,12 @@ public enum PimError {
     Precondition,
     /// Not a calendar object or vCard, or none with a UID.
     Invalid,
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
-
-fn oomPim(r: Result<void, AllocError>) -> Result<void, PimError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(PimError.OutOfMemory),
-};
 
 fn boundPim(r: Result<void, PgError>) -> Result<void, PimError> => match (r) {
     Ok() => Ok(),
-    Err(_) => Err(PimError.OutOfMemory),
+    Err(_) => Err(PimError.OutOfMemory(AllocError.OutOfMemory)),
 };
 
 /// A calendar or address book.
@@ -113,7 +108,12 @@ public struct PutOutcome {
     public fn create() -> PutOutcome => PutOutcome { id: 0, created: false, etag: String.create(), modseq: 0 };
 }
 
-async fn run(store: borrow MailStore, sql: StringView, params: borrow PgParams, rows: borrow mut PgRows) -> Result<void, PimError> {
+async fn run(
+    store: borrow MailStore,
+    sql: StringView,
+    params: borrow PgParams,
+    rows: borrow mut PgRows,
+) -> Result<void, PimError> {
     var lease = match (await store.connections().acquire()) {
         Ok(l) => l,
         Err(_) => { return Err(PimError.Unavailable); }
@@ -129,10 +129,11 @@ async fn run(store: borrow MailStore, sql: StringView, params: borrow PgParams, 
 
 fn textAt(rows: borrow PgRows, row: usize, column: usize, into: borrow mut String) -> Result<void, PimError> {
     into.clear();
-    return oomPim(into.append(rows.text(row, column) ?? ""));
+    return Ok(into.append(rows.text(row, column) ?? "")?);
 }
 
-const COLLECTION_COLUMNS: StringView = "id, kind, name, display_name, coalesce(description, ''), coalesce(color, ''), components, modseq";
+const COLLECTION_COLUMNS: StringView =
+    "id, kind, name, display_name, coalesce(description, ''), coalesce(color, ''), components, modseq";
 
 fn collectionAt(rows: borrow PgRows, row: usize, into: borrow mut Collection) -> Result<void, PimError> {
     into.id = rows.int64(row, 0) ?? 0;
@@ -171,36 +172,40 @@ public async fn collections(
     boundPim(params.int64(userId))?;
     boundPim(params.text(kind))?;
     var sql = String.create();
-    oomPim(sql.append("SELECT "))?;
-    oomPim(sql.append(COLLECTION_COLUMNS))?;
-    oomPim(sql.append(" FROM dav_collections WHERE user_id = $1 AND kind = $2 ORDER BY name"))?;
+    sql.append("SELECT ")?;
+    sql.append(COLLECTION_COLUMNS)?;
+    sql.append(" FROM dav_collections WHERE user_id = $1 AND kind = $2 ORDER BY name")?;
     var rows = PgRows.create();
     await run(store, sql.view(), params, mut rows)?;
     for (r in 0..rows.rowCount()) {
         var c = Collection.create();
         collectionAt(rows, r, mut c)?;
-        oomPim(into.push(c))?;
+        into.push(c)?;
     }
     return Ok();
 }
 
 /// Every collection of the user's, calendars first.
-public async fn allCollections(store: borrow MailStore, userId: i64, into: borrow mut Vector<Collection>) -> Result<void, PimError> {
+public async fn allCollections(
+    store: borrow MailStore,
+    userId: i64,
+    into: borrow mut Vector<Collection>,
+) -> Result<void, PimError> {
     await ensureDefault(store, userId, KIND_CALENDAR)?;
     await ensureDefault(store, userId, KIND_ADDRESSBOOK)?;
     into.clear();
     var params = PgParams.create();
     boundPim(params.int64(userId))?;
     var sql = String.create();
-    oomPim(sql.append("SELECT "))?;
-    oomPim(sql.append(COLLECTION_COLUMNS))?;
-    oomPim(sql.append(" FROM dav_collections WHERE user_id = $1 ORDER BY kind DESC, name"))?;
+    sql.append("SELECT ")?;
+    sql.append(COLLECTION_COLUMNS)?;
+    sql.append(" FROM dav_collections WHERE user_id = $1 ORDER BY kind DESC, name")?;
     var rows = PgRows.create();
     await run(store, sql.view(), params, mut rows)?;
     for (r in 0..rows.rowCount()) {
         var c = Collection.create();
         collectionAt(rows, r, mut c)?;
-        oomPim(into.push(c))?;
+        into.push(c)?;
     }
     return Ok();
 }
@@ -221,9 +226,9 @@ public async fn collectionNamed(
     boundPim(params.text(kind))?;
     boundPim(params.text(name))?;
     var sql = String.create();
-    oomPim(sql.append("SELECT "))?;
-    oomPim(sql.append(COLLECTION_COLUMNS))?;
-    oomPim(sql.append(" FROM dav_collections WHERE user_id = $1 AND kind = $2 AND name = $3"))?;
+    sql.append("SELECT ")?;
+    sql.append(COLLECTION_COLUMNS)?;
+    sql.append(" FROM dav_collections WHERE user_id = $1 AND kind = $2 AND name = $3")?;
     var rows = PgRows.create();
     await run(store, sql.view(), params, mut rows)?;
     if (rows.rowCount() == 0) {
@@ -244,9 +249,9 @@ public async fn collectionById(
     boundPim(params.int64(userId))?;
     boundPim(params.int64(id))?;
     var sql = String.create();
-    oomPim(sql.append("SELECT "))?;
-    oomPim(sql.append(COLLECTION_COLUMNS))?;
-    oomPim(sql.append(" FROM dav_collections WHERE user_id = $1 AND id = $2"))?;
+    sql.append("SELECT ")?;
+    sql.append(COLLECTION_COLUMNS)?;
+    sql.append(" FROM dav_collections WHERE user_id = $1 AND id = $2")?;
     var rows = PgRows.create();
     await run(store, sql.view(), params, mut rows)?;
     if (rows.rowCount() == 0) {
@@ -362,13 +367,13 @@ fn objectAt(rows: borrow PgRows, row: usize, withData: bool, into: borrow mut Pi
 }
 
 fn objectSql(withData: bool, rest: StringView, into: borrow mut String) -> Result<void, PimError> {
-    oomPim(into.append("SELECT "))?;
-    oomPim(into.append(OBJECT_COLUMNS))?;
+    into.append("SELECT ")?;
+    into.append(OBJECT_COLUMNS)?;
     if (withData) {
-        oomPim(into.append(", data"))?;
+        into.append(", data")?;
     }
-    oomPim(into.append(" FROM dav_objects WHERE "))?;
-    oomPim(into.append(rest))?;
+    into.append(" FROM dav_objects WHERE ")?;
+    into.append(rest)?;
     return Ok();
 }
 
@@ -385,7 +390,7 @@ async fn objectRows(
     for (r in 0..rows.rowCount()) {
         var o = PimObject.create();
         objectAt(rows, r, withData, mut o)?;
-        oomPim(into.push(o))?;
+        into.push(o)?;
     }
     return Ok();
 }
@@ -473,7 +478,12 @@ public async fn objectNamed(
 }
 
 /// Object `id` (not a tombstone), with its data, if it is in one of the user's collections.
-public async fn objectById(store: borrow MailStore, userId: i64, id: i64, into: borrow mut PimObject) -> Result<bool, PimError> {
+public async fn objectById(
+    store: borrow MailStore,
+    userId: i64,
+    id: i64,
+    into: borrow mut PimObject,
+) -> Result<bool, PimError> {
     var params = PgParams.create();
     boundPim(params.int64(id))?;
     boundPim(params.int64(userId))?;
@@ -536,9 +546,9 @@ public async fn putObject(
     match (objectFacts(data.bytes(), mut facts)) {
         Ok(true) => {}
         Ok(false) => { return Err(PimError.Invalid); }
-        Err(_) => { return Err(PimError.OutOfMemory); }
+        Err(_) => { return Err(PimError.OutOfMemory(AllocError.OutOfMemory)); }
     }
-    oomPim(etagOf(data.bytes(), mut outcome.etag))?;
+    etagOf(data.bytes(), mut outcome.etag)?;
     var params = PgParams.create();
     boundPim(params.int64(collectionId))?;
     boundPim(params.text(href))?;

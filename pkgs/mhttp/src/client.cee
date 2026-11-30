@@ -251,7 +251,7 @@ async fn connect(url: borrow Url) -> Result<AsyncTcpStream, ClientError> {
 }
 
 fn wireError(e: WireError) -> ClientError => match (e) {
-    WireError.OutOfMemory => ClientError.OutOfMemory,
+    WireError.OutOfMemory(_) => ClientError.OutOfMemory,
     WireError.Tls => ClientError.Tls,
     WireError.TooLong => ClientError.TooLarge,
     _ => ClientError.Io,

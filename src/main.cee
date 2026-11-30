@@ -289,7 +289,7 @@ async fn admin(
         var key = Vector<u8>.create();
         match (guardKey(ip.bytes, mut key)) {
             Ok() => {}
-            Err(_) => { return Err(StoreError.OutOfMemory); }
+            Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
         }
         let text = StringView.fromUtf8(key.view())!;
         if (command == "unblock-ip") {
@@ -381,9 +381,9 @@ async fn dkimCommand(
         Some(d) => {
             var lowered = Vector<u8>.create();
             for (c in d.bytes()) {
-                grown(lowered.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c))?;
+                lowered.push(if (c >= 0x41 && c <= 0x5a) c + 0x20 else c)?;
             }
-            grown(domain.append(StringView.fromUtf8(lowered.view())!))?;
+            domain.append(StringView.fromUtf8(lowered.view())!)?;
         }
         null => { return Err(StoreError.Invalid); }
     }
@@ -432,7 +432,7 @@ async fn dkimCommand(
         Err(_) => { return Err(StoreError.Invalid); } // not a usable RSA or Ed25519 private key
     };
     await store.addDkimKey(domain.view(), selector, key.der())?;
-    grown(output.append("Publish this record, then run dkim-activate:\n"))?;
+    output.append("Publish this record, then run dkim-activate:\n")?;
     return recordText(domain.view(), selector, key, output);
 }
 
@@ -448,7 +448,7 @@ async fn dnsRecords(
     var params = PgParams.create();
     match (params.text(domain)) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     var lease = match (await store.connections().acquire()) {
         Ok(l) => l,
@@ -464,18 +464,18 @@ async fn dnsRecords(
     if (rows.rowCount() == 0) {
         return Err(StoreError.NotFound);
     }
-    grown(out.append("; mail for "))?;
-    grown(out.append(domain))?;
-    grown(out.append("\n"))?;
-    grown(zoneLine(out, domain, "MX", "10 ", hostname, "."))?;
-    grown(zoneLine(out, domain, "TXT", "\"v=spf1 mx -all", "", "\""))?;
+    out.append("; mail for ")?;
+    out.append(domain)?;
+    out.append("\n")?;
+    zoneLine(out, domain, "MX", "10 ", hostname, ".")?;
+    zoneLine(out, domain, "TXT", "\"v=spf1 mx -all", "", "\"")?;
     var dmarc = String.create();
-    grown(dmarc.append("_dmarc."))?;
-    grown(dmarc.append(domain))?;
+    dmarc.append("_dmarc.")?;
+    dmarc.append(domain)?;
     var dmarcValue = String.create();
-    grown(dmarcValue.append("\"v=DMARC1; p=quarantine; rua=mailto:postmaster@"))?;
-    grown(dmarcValue.append(domain))?;
-    grown(zoneLine(out, dmarc.view(), "TXT", dmarcValue.view(), "", "\""))?;
+    dmarcValue.append("\"v=DMARC1; p=quarantine; rua=mailto:postmaster@")?;
+    dmarcValue.append(domain)?;
+    zoneLine(out, dmarc.view(), "TXT", dmarcValue.view(), "", "\"")?;
     var selector = String.create();
     var der = Vector<u8>.create();
     var found = await store.dkimKey(domain, "", mut selector, mut der)?;
@@ -488,49 +488,49 @@ async fn dnsRecords(
             Err(_) => {}
         }
     } else {
-        grown(out.append("; no DKIM key yet: mailserver dkim-generate DOMAIN mail, then dkim-activate\n"))?;
+        out.append("; no DKIM key yet: mailserver dkim-generate DOMAIN mail, then dkim-activate\n")?;
     }
     let mode = rows.text(0, 0) ?? "none";
     if (mode != "none") {
         var name = String.create();
-        grown(name.append("_mta-sts."))?;
-        grown(name.append(domain))?;
+        name.append("_mta-sts.")?;
+        name.append(domain)?;
         var value = String.create();
-        grown(value.append("\"v=STSv1; id="))?;
-        grown(value.append(rows.text(0, 1) ?? ""))?;
-        grown(zoneLine(out, name.view(), "TXT", value.view(), "", "\""))?;
+        value.append("\"v=STSv1; id=")?;
+        value.append(rows.text(0, 1) ?? "")?;
+        zoneLine(out, name.view(), "TXT", value.view(), "", "\"")?;
         name.clear();
-        grown(name.append("mta-sts."))?;
-        grown(name.append(domain))?;
-        grown(zoneLine(out, name.view(), "CNAME", "", hostname, "."))?;
+        name.append("mta-sts.")?;
+        name.append(domain)?;
+        zoneLine(out, name.view(), "CNAME", "", hostname, ".")?;
     }
     var host = String.create();
-    grown(host.append("autoconfig."))?;
-    grown(host.append(domain))?;
-    grown(zoneLine(out, host.view(), "CNAME", "", hostname, "."))?;
+    host.append("autoconfig.")?;
+    host.append(domain)?;
+    zoneLine(out, host.view(), "CNAME", "", hostname, ".")?;
     host.clear();
-    grown(host.append("autodiscover."))?;
-    grown(host.append(domain))?;
-    grown(zoneLine(out, host.view(), "CNAME", "", hostname, "."))?;
+    host.append("autodiscover.")?;
+    host.append(domain)?;
+    zoneLine(out, host.view(), "CNAME", "", hostname, ".")?;
     // DANE (RFC 7672): the certificate's public key (3 1 1). ACME renewals keep the key, so the record stays right;
     // a certificate replaced by hand with a new key needs a new record first.
     var blocks = Vector<Vector<u8>>.create();
-    grown(macme.pemBlocks(certificate, "CERTIFICATE", mut blocks))?;
+    macme.pemBlocks(certificate, "CERTIFICATE", mut blocks)?;
     if (blocks.length > 0) {
         let leaf = blocks[0].view();
         match (macme.certificateSpki(leaf)) {
             Some(spki) => {
                 let digest = Sha256.hash(leaf[spki.start..spki.end]);
                 var hex = Vector<u8>.create();
-                grown(Hex.encode(digest[..], mut hex))?;
+                Hex.encode(digest[..], mut hex)?;
                 var name = String.create();
-                grown(name.append("_25._tcp."))?;
-                grown(name.append(hostname))?;
+                name.append("_25._tcp.")?;
+                name.append(hostname)?;
                 var value = String.create();
-                grown(value.append("3 1 1 "))?;
-                grown(value.append(StringView.fromUtf8(hex.view()) ?? ""))?;
-                grown(out.append("; DANE, for the current certificate (needs DNSSEC):\n"))?;
-                grown(zoneLine(out, name.view(), "TLSA", value.view(), "", ""))?;
+                value.append("3 1 1 ")?;
+                value.append(StringView.fromUtf8(hex.view()) ?? "")?;
+                out.append("; DANE, for the current certificate (needs DNSSEC):\n")?;
+                zoneLine(out, name.view(), "TLSA", value.view(), "", "")?;
             }
             null => {}
         }
@@ -569,32 +569,27 @@ fn recordText(
         Err(_) => { return Err(StoreError.Invalid); }
     }
     var text = Vector<u8>.create();
-    grown(text.extend("v=DKIM1; k=".bytes()))?;
-    grown(text.extend(if (key.isRsa()) "rsa".bytes() else "ed25519".bytes()))?;
-    grown(text.extend("; p=".bytes()))?;
-    grown(Base64.encode(publicKey.view(), mut text))?;
+    text.extend("v=DKIM1; k=".bytes())?;
+    text.extend(if (key.isRsa()) "rsa".bytes() else "ed25519".bytes())?;
+    text.extend("; p=".bytes())?;
+    Base64.encode(publicKey.view(), mut text)?;
     var line = Vector<u8>.create();
-    grown(line.extend(selector.bytes()))?;
-    grown(line.extend("._domainkey.".bytes()))?;
-    grown(line.extend(domain.bytes()))?;
-    grown(line.extend(". IN TXT (".bytes()))?;
+    line.extend(selector.bytes())?;
+    line.extend("._domainkey.".bytes())?;
+    line.extend(domain.bytes())?;
+    line.extend(". IN TXT (".bytes())?;
     var at: usize = 0;
     let t = text.view();
     while (at < t.length) {
         let end = if (at + 255 < t.length) at + 255 else t.length;
-        grown(line.extend(" \"".bytes()))?;
-        grown(line.extend(t[at..end]))?;
-        grown(line.push(0x22))?;
+        line.extend(" \"".bytes())?;
+        line.extend(t[at..end])?;
+        line.push(0x22)?;
         at = end;
     }
-    grown(line.extend(" )\n".bytes()))?;
-    return grown(out.append(StringView.fromUtf8(line.view())!));
+    line.extend(" )\n".bytes())?;
+    return Ok(out.append(StringView.fromUtf8(line.view())!)?);
 }
-
-fn grown(r: Result<void, AllocError>) -> Result<void, StoreError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(StoreError.OutOfMemory),
-};
 
 /// The script `set-vacation USER DAYS SUBJECT MESSAGE` stands for.
 fn vacationScript(at: usize) -> Vector<u8> {
@@ -630,7 +625,7 @@ fn quoted(text: Slice<u8>, out: borrow mut Vector<u8>) {
 fn hashPassword(password: Slice<u8>) -> Result<String, StoreError> {
     match (Bcrypt.hash(password, 12)) {
         Ok(h) => { return Ok(h); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
 }
 
@@ -686,18 +681,18 @@ async fn run(
     let store = await openStore(config)?;
     var settings = match (SmtpSettings.create(config.hostname.view())) {
         Ok(s) => s,
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     settings.maxMessageSize = config.maxMessageSize;
     settings.plaintextAuth = config.plaintextAuth;
     settings.proxyFrom = proxies;
     match (settings.srsSecret.append(config.srsSecret.view())) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     match (settings.srsDomain.append(config.srsDomain.view())) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     let swept: Result<usize, StoreError> = await Async.blocking(() => store.blobs().sweepTemporary(3600));
     match (swept) {
@@ -716,11 +711,11 @@ async fn run(
     scan.spamdTimeout = config.spamdTimeout * 1000;
     let context = match (SmtpContext.create(store, settings, tlsConfig, resolver, scan)) {
         Ok(c) => c,
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     let shared = match (Arc<SmtpContext>.create(context)) {
         Ok(a) => a,
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     let mx = await listen(config.mx.view())?;
     let submission = await listen(config.submission.view())?;
@@ -745,25 +740,25 @@ async fn run(
     let token = Environment.variable("COSMOMAIL_ADMIN_TOKEN") ?? config.adminToken.view();
     match (adminSettings.jwtSecret.append(secret)) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     match (adminSettings.staticToken.append(token)) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     let postmark = Environment.variable("COSMOMAIL_POSTMARK_TOKEN") ?? config.postmarkToken.view();
     match (adminSettings.postmarkToken.append(postmark.trim())) {
         Ok() => {}
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
     adminSettings.tokenHours = if (config.tokenHours < 1) 1 else config.tokenHours;
     let web = match (WebContext.create(shared.clone(), webSettings, adminSettings)) {
         Ok(w) => w,
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     let sharedWeb = match (Arc<WebContext>.create(web)) {
         Ok(a) => a,
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     };
     let httpLimit = config.httpMaxConnections;
     var watched = certificate;
@@ -773,7 +768,7 @@ async fn run(
         Ok() => {}
         Err(_) => {}
     }
-    return await Async.scope(StoreError.OutOfMemory, (s) => {
+    return await Async.scope(StoreError.OutOfMemory(AllocError.OutOfMemory), (s) => {
         for (listener in mx.view()) {
             s.spawn(async () => await serving(listener, SmtpMode.Mx, shared, limit));
         }
@@ -817,14 +812,14 @@ async fn relaying(relay: borrow Relay, shared: borrow Arc<SmtpContext>) -> Resul
     let context = shared.get();
     match (await relayWorker(relay, borrow context.store)) {
         Ok() => { return Ok(); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
 }
 
 async fn janitoring(relay: borrow Relay) -> Result<void, StoreError> {
     match (await relayJanitor(relay)) {
         Ok() => { return Ok(); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
 }
 
@@ -888,7 +883,7 @@ async fn serving(
 ) -> Result<void, StoreError> {
     match (await serve(listener, mode, shared.clone(), limit)) {
         Ok() => { return Ok(); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
 }
 
@@ -901,7 +896,7 @@ async fn imapServing(
 ) -> Result<void, StoreError> {
     match (await mimap.serve(listener, mode, shared.clone(), settings, limit)) {
         Ok() => { return Ok(); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
 }
 
@@ -913,7 +908,7 @@ async fn webServing(
 ) -> Result<void, StoreError> {
     match (await mweb.serve(listener, mode, shared.clone(), limit)) {
         Ok() => { return Ok(); }
-        Err(_) => { return Err(StoreError.OutOfMemory); }
+        Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
     }
 }
 
@@ -1048,7 +1043,7 @@ async fn listen(address: StringView) -> Result<Vector<AsyncTcpListener>, StoreEr
         Ok(l) => {
             match (out.push(l)) {
                 Ok() => {}
-                Err(_) => { return Err(StoreError.OutOfMemory); }
+                Err(_) => { return Err(StoreError.OutOfMemory(AllocError.OutOfMemory)); }
             }
         }
         Err(_) => {

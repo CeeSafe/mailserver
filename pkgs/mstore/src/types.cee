@@ -187,17 +187,17 @@ public struct UidSet {
             return Err(StoreError.Invalid);
         }
         if (this.literal.length == 0) {
-            grown(this.literal.pushBE(0x7bu8))?; // '{'
+            this.literal.pushBE(0x7bu8)?; // '{'
         } else {
-            this.literal.pop();                  // the closing '}'
-            grown(this.literal.pushBE(0x2cu8))?; // ','
+            this.literal.pop();           // the closing '}'
+            this.literal.pushBE(0x2cu8)?; // ','
         }
-        grown(this.literal.pushBE(0x5bu8))?; // '['
+        this.literal.pushBE(0x5bu8)?; // '['
         appendInt(mut this.literal, first)?;
-        grown(this.literal.pushBE(0x2cu8))?;
+        this.literal.pushBE(0x2cu8)?;
         appendInt(mut this.literal, last + 1)?;
-        grown(this.literal.pushBE(0x29u8))?;       // ')'
-        return grown(this.literal.pushBE(0x7du8)); // '}'
+        this.literal.pushBE(0x29u8)?;            // ')'
+        return Ok(this.literal.pushBE(0x7du8)?); // '}'
     }
 
     /// Adds one uid.
@@ -225,7 +225,7 @@ fn appendInt(out: borrow mut Vector<u8>, value: i64) -> Result<void, StoreError>
         digits[at] = '0' + truncate<u8>(n % 10);
         n = n / 10;
     }
-    return grown(out.extend(digits[at..]));
+    return Ok(out.extend(digits[at..])?);
 }
 
 /// A flag change for `MailStore.setFlags`.

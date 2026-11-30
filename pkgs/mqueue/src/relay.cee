@@ -194,7 +194,7 @@ public async fn relayWorker(relay: borrow Relay, store: borrow MailStore) -> Res
         let claim = truncate<i64>(bits >> 1) + 1;
         match (await store.claim(1, claim, relay.settings.claimSeconds, mut items)) {
             Ok() => {}
-            Err(StoreError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+            Err(StoreError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
             Err(e) => {
                 // The database is away: wait, and try again. A claim whose reply was lost stays claimed until its
                 // claim ends, so say so.
@@ -343,7 +343,7 @@ async fn process(relay: borrow Relay, store: borrow MailStore, queued: QueueItem
             }
         }
         Ok(false) => { await logLine("relay: claim lost, another worker has", item.sender.view()); }
-        Err(StoreError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+        Err(StoreError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
         Err(_) => {
             await logLine(
                 "relay: the queue row could not be settled; it is retried when its claim ends for",
@@ -389,7 +389,7 @@ async fn deliverAll(
     for (i in 0..pending.length) {
         match (await store.resolve(pending[i].address.view(), mut to)) {
             Ok() => {}
-            Err(StoreError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+            Err(StoreError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
             Err(_) => {
                 setPending(mut pending[i], OUTCOME_TRANSIENT, "451 4.3.0 Temporary lookup failure", "")?;
                 continue;
@@ -420,7 +420,7 @@ async fn deliverAll(
                     continue;
                 }
                 Ok(false) => {}
-                Err(StoreError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+                Err(StoreError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
                 Err(_) => {}
             }
             remote.push(i)?;
@@ -485,7 +485,8 @@ async fn deliverDomain(
         let reply =
             if (route ==
                 ROUTE_NO_DOMAIN) "550 5.1.2 The recipient's domain does not exist" else (if (route ==
-                ROUTE_NULL_MX) "556 5.1.10 The recipient's domain does not accept mail" else "451 4.4.3 The recipient's domain could not be looked up");
+                ROUTE_NULL_MX) "556 5.1.10 The recipient's domain does not accept mail"
+                else "451 4.4.3 The recipient's domain could not be looked up");
         for (g in group.view()) {
             setPending(mut pending[g], outcome, reply, "")?;
         }
@@ -713,7 +714,7 @@ async fn signMessage(
     match (await store.dkimKey(domainText, "", mut selector, mut der)) {
         Ok(true) => {}
         Ok(false) => { return Ok(); }
-        Err(StoreError.OutOfMemory) => { return Err(AllocError.OutOfMemory); }
+        Err(StoreError.OutOfMemory(_)) => { return Err(AllocError.OutOfMemory); }
         Err(_) => {
             await logLine("relay: the DKIM key could not be read for", domainText);
             return Ok();
@@ -746,7 +747,7 @@ async fn bounce(
 ) -> Result<void, StoreError> {
     // The original's header, from the start of its content.
     var start = Vector<u8>.create();
-    grown(start.resize(64 * 1024, 0))?;
+    start.resize(64 * 1024, 0)?;
     let blobs = store.blobs();
     let hash = item.blob.view();
     var got: usize = 0;
@@ -763,25 +764,25 @@ async fn bounce(
     }
     let hostname = relay.settings.client.helo.view().bytes();
     var date = Vector<u8>.create();
-    grown(appendDate(mut date, Clock.unixMillis() / 1000))?;
+    appendDate(mut date, Clock.unixMillis() / 1000)?;
     var random = [0u8; 12];
     match (Random.fill(mut random[..])) {
         Ok() => {}
         Err(_) => {}
     }
     var token = Vector<u8>.create();
-    grown(Hex.encode(random[..], mut token))?;
+    Hex.encode(random[..], mut token)?;
     var messageId = Vector<u8>.create();
-    grown(messageId.push(0x3c))?;
-    grown(messageId.extend(token.view()))?;
-    grown(messageId.push(0x40))?;
-    grown(messageId.extend(hostname))?;
-    grown(messageId.push(0x3e))?;
+    messageId.push(0x3c)?;
+    messageId.extend(token.view())?;
+    messageId.push(0x40)?;
+    messageId.extend(hostname)?;
+    messageId.push(0x3e)?;
     var boundary = Vector<u8>.create();
-    grown(boundary.extend("=_bounce_".bytes()))?;
-    grown(boundary.extend(token.view()))?;
+    boundary.extend("=_bounce_".bytes())?;
+    boundary.extend(token.view())?;
     var text = Vector<u8>.create();
-    grown(buildBounce(
+    buildBounce(
         retryUntil,
         hostname,
         item.sender.view().bytes(),
@@ -791,7 +792,7 @@ async fn bounce(
         messageId.view(),
         boundary.view(),
         mut text,
-    ))?;
+    )?;
     var w = await Async.blocking(() => blobs.begin())?;
     let bytes = text.view();
     let wrote: Result<void, StoreError> = await Async.blocking(() => {
@@ -807,18 +808,13 @@ async fn bounce(
     }
     var outbound = Outbound.create();
     var to = String.create();
-    grown(to.append(item.sender.view()))?;
-    grown(outbound.recipients.push(to))?;
+    to.append(item.sender.view())?;
+    outbound.recipients.push(to)?;
     let none = Vector<Delivery>.create();
     var done = Vector<Delivered>.create();
     await store.accept(mut w, none, outbound, mut done)?;
     return Ok();
 }
-
-fn grown(r: Result<void, AllocError>) -> Result<void, StoreError> => match (r) {
-    Ok() => Ok(),
-    Err(_) => Err(StoreError.OutOfMemory),
-};
 
 async fn logResult(id: i64, p: borrow Pending) -> Result<void, AllocError> {
     var line = String.create();

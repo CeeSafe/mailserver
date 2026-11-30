@@ -41,7 +41,7 @@ async fn moveItems(mail: borrow SmtpContext, s: borrow Session, body: borrow Bod
     w.start(PAGE_MOVE, "MoveItems");
     if (body.present) {
         var moves = Vector<usize>.create();
-        mem(doc.findAll(doc.root(), NS_MOVE, "Move", mut moves))?;
+        doc.findAll(doc.root(), NS_MOVE, "Move", mut moves)?;
         for (m in moves.view()) {
             let src = childValue(doc, m, NS_MOVE, "SrcMsgId");
             let srcFolder = childValue(doc, m, NS_MOVE, "SrcFldId");
@@ -98,7 +98,7 @@ async fn moveMessage(
     var uids = UidSet.create();
     match (uids.add(uid)) {
         Ok() => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     var moved = CopyResult.create();
     match (await mail.store.copy(s.userId, from, to, uids, true, mut moved)) {
@@ -122,7 +122,7 @@ async fn moveMessage(
     var targets = UidSet.create();
     match (targets.add(target)) {
         Ok() => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     match (await mail.store.fetchMessages(s.userId, to, targets, false, mut now)) {
         Ok() => {}
@@ -214,7 +214,7 @@ async fn itemOperations(mail: borrow SmtpContext, s: borrow Session, body: borro
     w.element(PAGE_ITEMOPS, "Status", "1");
     w.start(PAGE_ITEMOPS, "Response");
     var ops = Vector<usize>.create();
-    mem(doc.children(doc.root(), mut ops))?;
+    doc.children(doc.root(), mut ops)?;
     for (op in ops.view()) {
         if (doc.is(op, NS_ITEMOPS, "Fetch")) {
             await fetchOne(mail, s, doc, op, mut w)?;
@@ -248,7 +248,7 @@ async fn emptyMailbox(mail: borrow SmtpContext, s: borrow Session, mailbox: i64)
     var uids = UidSet.create();
     match (uids.addRange(1, 9223372036854775806)) {
         Ok() => {}
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     }
     var change = FlagChange.create();
     change.add = FLAG_DELETED;
@@ -307,15 +307,15 @@ async fn fetchOne(
         w.element(PAGE_BASE, "ContentType", kind.view());
         if (ranged) {
             var r = String.create();
-            mem(r.appendNumber(first))?;
-            mem(r.append("-"))?;
-            mem(r.appendNumber(if (last >= first) last else first))?;
+            r.appendNumber(first)?;
+            r.append("-")?;
+            r.appendNumber(if (last >= first) last else first)?;
             w.element(PAGE_ITEMOPS, "Range", r.view());
             w.number(PAGE_ITEMOPS, "Total", truncate<i64>(data.length));
         }
         var encoded = Vector<u8>.create();
         if (first < truncate<i64>(data.length) && last >= first) {
-            mem(Base64.encode(data.view()[truncate<usize>(first)..truncate<usize>(last + 1)], mut encoded))?;
+            Base64.encode(data.view()[truncate<usize>(first)..truncate<usize>(last + 1)], mut encoded)?;
         }
         w.elementBytes(PAGE_ITEMOPS, "Data", encoded.view());
         w.end();
@@ -381,7 +381,7 @@ async fn itemExists(
         var uids = UidSet.create();
         match (uids.add(item)) {
             Ok() => {}
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         }
         var list = MessageList.create();
         match (await mail.store.fetchMessages(s.userId, f.sourceId, uids, false, mut list)) {
@@ -415,7 +415,7 @@ async fn getAttachment(mail: borrow SmtpContext, s: borrow Session) -> Result<Re
     }
     return match (Response.of(200, kind.view(), data)) {
         Ok(r) => Ok(r),
-        Err(_) => Err(EasFail.Memory),
+        Err(_) => Err(EasFail.Memory(AllocError.OutOfMemory)),
     };
 }
 
@@ -465,15 +465,15 @@ async fn searchMail(
         }
         let ok = match (meta.read(raw.view())) {
             Ok(b) => b,
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         };
         if (!ok) {
             continue;
         }
         decoded.clear();
-        mem(decodeHeader(metaEnvelope(meta, raw.view()), mut decoded))?;
+        decodeHeader(metaEnvelope(meta, raw.view()), mut decoded)?;
         if (text.length == 0 || containsFolded(decoded.view(), text.bytes())) {
-            mem(into.push(Hit { mailbox: rows.int64(r, 0) ?? 0, uid: rows.int64(r, 1) ?? 0 }))?;
+            into.push(Hit { mailbox: rows.int64(r, 0) ?? 0, uid: rows.int64(r, 1) ?? 0 })?;
         }
     }
     return Ok();
@@ -527,8 +527,8 @@ async fn search(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) 
         var before: i64 = 0;
         match (queryElement) {
             Some(q) => {
-                mem(text.append(findValue(doc, q, NS_SEARCH, "FreeText")))?;
-                mem(collection.append(findValue(doc, q, NS_AIRSYNC, "CollectionId")))?;
+                text.append(findValue(doc, q, NS_SEARCH, "FreeText"))?;
+                collection.append(findValue(doc, q, NS_AIRSYNC, "CollectionId"))?;
                 match (doc.find(q, NS_SEARCH, "GreaterThan")) {
                     Some(g) => { after = easTime(childValue(doc, g, NS_SEARCH, "Value")) ?? 0; }
                     null => {}
@@ -585,9 +585,9 @@ async fn search(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) 
         }
         if (shown > 0) {
             var r = String.create();
-            mem(r.appendNumber(range[0]))?;
-            mem(r.append("-"))?;
-            mem(r.appendNumber(range[0] + shown - 1))?;
+            r.appendNumber(range[0])?;
+            r.append("-")?;
+            r.appendNumber(range[0] + shown - 1)?;
             w.element(PAGE_SEARCH, "Range", r.view());
         }
         w.number(PAGE_SEARCH, "Total", truncate<i64>(hits.length));
@@ -637,9 +637,9 @@ async fn galResults(
     }
     if (shown > 0) {
         var rr = String.create();
-        mem(rr.appendNumber(range[0]))?;
-        mem(rr.append("-"))?;
-        mem(rr.appendNumber(range[0] + shown - 1))?;
+        rr.appendNumber(range[0])?;
+        rr.append("-")?;
+        rr.appendNumber(range[0] + shown - 1)?;
         w.element(PAGE_SEARCH, "Range", rr.view());
     }
     w.number(PAGE_SEARCH, "Total", truncate<i64>(rows.rowCount()));
@@ -716,9 +716,9 @@ async fn find(mail: borrow SmtpContext, s: borrow Session, body: borrow Body) ->
     }
     if (shown > 0) {
         var r = String.create();
-        mem(r.appendNumber(range[0]))?;
-        mem(r.append("-"))?;
-        mem(r.appendNumber(range[0] + shown - 1))?;
+        r.appendNumber(range[0])?;
+        r.append("-")?;
+        r.appendNumber(range[0] + shown - 1)?;
         w.element(PAGE_FIND, "Range", r.view());
     }
     w.number(PAGE_FIND, "Total", truncate<i64>(hits.length));
@@ -759,7 +759,7 @@ async fn resolveRecipients(
     }
     w.element(PAGE_RESOLVE, "Status", "1");
     var tos = Vector<usize>.create();
-    mem(doc.findAll(doc.root(), NS_RESOLVE, "To", mut tos))?;
+    doc.findAll(doc.root(), NS_RESOLVE, "To", mut tos)?;
     for (t in tos.view()) {
         if (doc.parent(t) != doc.root()) {
             continue; // a To inside Options is something else
@@ -774,39 +774,39 @@ async fn resolveRecipients(
         let users = await query(borrow mail.store, sqlResolveUsers(), params)?;
         for (r in 0..users.rowCount()) {
             var e = String.create();
-            mem(e.append(users.text(r, 0) ?? ""))?;
+            e.append(users.text(r, 0) ?? "")?;
             var n = String.create();
-            mem(n.append(users.text(r, 0) ?? ""))?;
-            mem(emails.push(e))?;
-            mem(names.push(n))?;
-            mem(types.push(1))?;
+            n.append(users.text(r, 0) ?? "")?;
+            emails.push(e)?;
+            names.push(n)?;
+            types.push(1)?;
         }
         let contacts = await query(borrow mail.store, sqlResolveContacts(), params)?;
         for (r in 0..contacts.rowCount()) {
             let lines = match (ContentLines.parse((contacts.text(r, 0) ?? "").bytes())) {
                 Ok(l) => l,
-                Err(_) => { return Err(EasFail.Memory); }
+                Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
             };
             var name = Vector<u8>.create();
             for (i in 0..lines.count()) {
                 if (lines.nameIs(i, "FN")) {
-                    mem(lines.textValue(i, mut name))?;
+                    lines.textValue(i, mut name)?;
                 }
             }
             for (i in 0..lines.count()) {
                 if (lines.nameIs(i, "EMAIL")) {
                     var e = Vector<u8>.create();
-                    mem(lines.textValue(i, mut e))?;
+                    lines.textValue(i, mut e)?;
                     let ev = StringView.fromUtf8(e.view().trim()) ?? "";
                     let nv = StringView.fromUtf8(name.view()) ?? "";
                     if (containsFolded(e.view(), text.bytes()) || containsFolded(name.view(), text.bytes())) {
                         var es = String.create();
-                        mem(es.append(ev))?;
+                        es.append(ev)?;
                         var ns = String.create();
-                        mem(ns.append(if (nv.length > 0) nv else ev))?;
-                        mem(emails.push(es))?;
-                        mem(names.push(ns))?;
-                        mem(types.push(2))?;
+                        ns.append(if (nv.length > 0) nv else ev)?;
+                        emails.push(es)?;
+                        names.push(ns)?;
+                        types.push(2)?;
                     }
                 }
             }
@@ -840,7 +840,7 @@ fn invitationOf(m: borrow LoadedMessage, into: borrow mut Vector<u8>) -> Result<
         let typed = match (headerOf(m.index, p, "Content-Type")) {
             Some(v) => match (parseMediaType(v, mut media)) {
                 Ok(t) => t,
-                Err(_) => { return Err(EasFail.Memory); }
+                Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
             },
             null => false,
         };
@@ -864,13 +864,13 @@ fn answeredCalendar(
     into.clear();
     let lines = match (ContentLines.parse(data)) {
         Ok(l) => l,
-        Err(_) => { return Err(EasFail.Memory); }
+        Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
     };
     for (i in 0..lines.count()) {
         let name = lines.name(i);
         if (lines.nameIs(i, "METHOD")) {
             if (reply) {
-                mem(into.extend("METHOD:REPLY\r\n".bytes()))?;
+                into.extend("METHOD:REPLY\r\n".bytes())?;
             }
             continue;
         }
@@ -891,7 +891,7 @@ fn answeredCalendar(
             continue;
         }
         var head = Vector<u8>.create();
-        mem(head.extend(name))?;
+        head.extend(name)?;
         let params = lines.rawParams(i);
         if (attendeeIsMe) {
             // The parameters but PARTSTAT and RSVP, then the answer.
@@ -909,18 +909,18 @@ fn answeredCalendar(
                 let drop1 = p.length >= 9 && p[0..9].equalsIgnoreAsciiCase("PARTSTAT=".bytes());
                 let drop2 = p.length >= 5 && p[0..5].equalsIgnoreAsciiCase("RSVP=".bytes());
                 if (!drop1 && !drop2 && p.length > 0) {
-                    mem(head.push(0x3b))?;
-                    mem(head.extend(p))?;
+                    head.push(0x3b)?;
+                    head.extend(p)?;
                 }
                 at = e + 1;
             }
-            mem(head.extend(";PARTSTAT=".bytes()))?;
-            mem(head.extend(partstat.bytes()))?;
+            head.extend(";PARTSTAT=".bytes())?;
+            head.extend(partstat.bytes())?;
         } else if (params.length > 0) {
-            mem(head.push(0x3b))?;
-            mem(head.extend(params))?;
+            head.push(0x3b)?;
+            head.extend(params)?;
         }
-        mem(appendLine(into, StringView.fromUtf8(head.view()) ?? "X", lines.rawValue(i)))?;
+        appendLine(into, StringView.fromUtf8(head.view()) ?? "X", lines.rawValue(i))?;
     }
     return Ok();
 }
@@ -934,7 +934,7 @@ async fn meetingResponse(mail: borrow SmtpContext, s: borrow Session, body: borr
         return written(w);
     }
     var requests = Vector<usize>.create();
-    mem(doc.findAll(doc.root(), NS_MEETING, "Request", mut requests))?;
+    doc.findAll(doc.root(), NS_MEETING, "Request", mut requests)?;
     for (r in requests.view()) {
         let answer = childNumber(doc, r, NS_MEETING, "UserResponse", 0);
         let folder = childValue(doc, r, NS_MEETING, "CollectionId");
@@ -969,7 +969,7 @@ async fn meetingResponse(mail: borrow SmtpContext, s: borrow Session, body: borr
                             var object = PimObject.create();
                             match (await objectById(borrow mail.store, s.userId, item, mut object)) {
                                 Ok(true) => {
-                                    mem(invitation.extend(object.data.view().bytes()))?;
+                                    invitation.extend(object.data.view().bytes())?;
                                     found = true;
                                 }
                                 Ok(false) => {}
@@ -993,7 +993,7 @@ async fn meetingResponse(mail: borrow SmtpContext, s: borrow Session, body: borr
         var facts = ObjectFacts.create();
         let ok = match (objectFacts(stored.view(), mut facts)) {
             Ok(b) => b,
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         };
         if (!ok) {
             w.element(PAGE_MEETING, "Status", "2");
@@ -1006,8 +1006,8 @@ async fn meetingResponse(mail: borrow SmtpContext, s: borrow Session, body: borr
             Err(_) => { return Err(EasFail.Unavailable); }
         }
         var href = String.create();
-        mem(href.append(facts.uid.view()))?;
-        mem(href.append(".ics"))?;
+        href.append(facts.uid.view())?;
+        href.append(".ics")?;
         var outcome = PutOutcome.create();
         if (answer != 3) {
             match (await putObject(
@@ -1028,27 +1028,26 @@ async fn meetingResponse(mail: borrow SmtpContext, s: borrow Session, body: borr
         answeredCalendar(invitation.view(), s.email.view(), partstat, true, mut reply)?;
         let lines = match (ContentLines.parse(invitation.view())) {
             Ok(l) => l,
-            Err(_) => { return Err(EasFail.Memory); }
+            Err(_) => { return Err(EasFail.Memory(AllocError.OutOfMemory)); }
         };
         var organizer = Vector<u8>.create();
         var subject = Vector<u8>.create();
         for (i in 0..lines.count()) {
             if (lines.nameIs(i, "ORGANIZER") && organizer.length == 0) {
-                mem(organizer.extend(mailtoOf(lines.rawValue(i))))?;
+                organizer.extend(mailtoOf(lines.rawValue(i)))?;
             }
             if (lines.nameIs(i, "SUMMARY") && subject.length == 0) {
-                mem(lines.textValue(i, mut subject))?;
+                lines.textValue(i, mut subject)?;
             }
         }
         if (organizer.length > 0 && !organizer.view().equalsIgnoreAsciiCase(s.email.view().bytes())) {
             var title = Vector<u8>.create();
-            mem(
-                title.extend(
-                    if (answer ==
-                        1) "Accepted: ".bytes() else if (answer == 2) "Tentative: ".bytes() else "Declined: ".bytes(),
-                ),
+            title.extend(
+                if (answer == 1) "Accepted: ".bytes()
+                    else if (answer == 2) "Tentative: ".bytes()
+                    else "Declined: ".bytes(),
             )?;
-            mem(title.extend(subject.view()))?;
+            title.extend(subject.view())?;
             await sendCalendarReply(mail, s, organizer.view(), title.view(), reply.view())?;
         }
         w.element(PAGE_MEETING, "Status", "1");
