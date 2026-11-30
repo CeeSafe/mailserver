@@ -75,7 +75,7 @@ fn limitsHold() -> Result<void, TestFailure> {
     let bytes = full.bytes();
     for (n in 0..bytes.length) {
         let prefix = bytes[0..n];
-        let ignored = parseScript(prefix, mut script)!;
+        let _ = parseScript(prefix, mut script)!;
     }
     return Check.isTrue(compile(full, mut script), "the whole script compiles");
 }

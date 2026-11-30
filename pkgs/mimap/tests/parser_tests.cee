@@ -394,7 +394,7 @@ fn literalLimits() -> Result<void, TestFailure> {
     var r2 = reader();
     for (n in 0..bytes.length) {
         r2.reset();
-        let ignored = r2.feedLine(bytes[0..n]);
+        let _ = r2.feedLine(bytes[0..n]);
     }
     return Ok();
 }

@@ -94,10 +94,7 @@ fn readFile(path: StringView) -> Vector<u8> {
 
 /// Whether the arguments start with `--config FILE`.
 fn hasConfigFlag() -> bool {
-    match (Process.argument(1)) {
-        Some(a) => { return a == "--config"; }
-        null => { return false; }
-    }
+    return (Process.argument(1) ?? "") == "--config";
 }
 
 fn configFile() -> StringView {
@@ -115,10 +112,7 @@ fn configFile() -> StringView {
 fn main() {
     let at: usize = if (hasConfigFlag()) 3 else 1;
     let configPath = configFile();
-    let command = match (Process.argument(at)) {
-        Some(c) => c,
-        null => "serve",
-    };
+    let command = Process.argument(at) ?? "serve";
     let bytes = readFile(configPath);
     let text = match (StringView.fromUtf8(bytes.view())) {
         Some(t) => t,

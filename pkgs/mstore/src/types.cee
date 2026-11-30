@@ -84,9 +84,9 @@ public struct MailboxList {
 
     public fn count(borrow this) -> usize => this.rows.rowCount();
     public fn id(borrow this, i: usize) -> i64 => orElse(this.rows.int64(i, 0), 0);
-    public fn name(borrow this, i: usize) -> StringView => textOr(this.rows.text(i, 1));
+    public fn name(borrow this, i: usize) -> StringView => this.rows.text(i, 1) ?? "";
     /// The RFC 6154 attribute (`\Sent`, …), or empty.
-    public fn specialUse(borrow this, i: usize) -> StringView => textOr(this.rows.text(i, 2));
+    public fn specialUse(borrow this, i: usize) -> StringView => this.rows.text(i, 2) ?? "";
     public fn subscribed(borrow this, i: usize) -> bool => orElse(this.rows.bool(i, 3), false);
     public fn uidValidity(borrow this, i: usize) -> i64 => orElse(this.rows.int64(i, 4), 0);
     public fn uidNext(borrow this, i: usize) -> i64 => orElse(this.rows.int64(i, 5), 0);
@@ -111,7 +111,7 @@ public struct MessageList {
     /// The system flags: `FLAG_SEEN` and the others.
     public fn flags(borrow this, i: usize) -> u16 => truncate<u16>(orElse(this.rows.int32(i, 2), 0));
     /// The keywords, space-separated and sorted.
-    public fn keywords(borrow this, i: usize) -> StringView => textOr(this.rows.text(i, 3));
+    public fn keywords(borrow this, i: usize) -> StringView => this.rows.text(i, 3) ?? "";
     /// Unix milliseconds. Only `messages` and `fetchMessages` give it.
     public fn internalDate(borrow this, i: usize) -> i64 => orElse(this.rows.int64(i, 4), 0);
     /// Only `messages` and `fetchMessages` give it.

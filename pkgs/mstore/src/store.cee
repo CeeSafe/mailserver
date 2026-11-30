@@ -226,8 +226,8 @@ public struct MailStore {
             return Ok(false);
         }
         into.userId = orElse(rows.int64(0, 0), 0);
-        grown(into.email.append(textOr(rows.text(0, 1))))?;
-        grown(into.passwordHash.append(textOr(rows.text(0, 2))))?;
+        grown(into.email.append(rows.text(0, 1) ?? ""))?;
+        grown(into.passwordHash.append(rows.text(0, 2) ?? ""))?;
         into.active = orElse(rows.bool(0, 3), false);
         return Ok(true);
     }
@@ -264,7 +264,7 @@ public struct MailStore {
         }
         let kind = orElse(rows.int32(0, 0), 4);
         into.userId = orElse(rows.int64(0, 1), 0);
-        grown(into.address.append(textOr(rows.text(0, 2))))?;
+        grown(into.address.append(rows.text(0, 2) ?? ""))?;
         into.inboxId = orElse(rows.int64(0, 3), 0);
         into.quota = orElse(rows.int64(0, 4), 0);
         into.used = orElse(rows.int64(0, 5), 0);
@@ -326,13 +326,13 @@ public struct MailStore {
                 delayNotified: orElse(rows.bool(i, 7), false),
                 messageId: String.create(),
             };
-            grown(item.messageId.append(textOr(rows.text(i, 8))))?;
+            grown(item.messageId.append(rows.text(i, 8) ?? ""))?;
             match (rows.bytea(i, 1, mut item.blob)) {
                 Ok(_) => {}
                 Err(e) => { return Err(StoreError.Db(e)); }
             }
-            grown(item.sender.append(textOr(rows.text(i, 3))))?;
-            let list = textOr(rows.text(i, 4)).bytes();
+            grown(item.sender.append(rows.text(i, 3) ?? ""))?;
+            let list = (rows.text(i, 4) ?? "").bytes();
             var at: usize = 0;
             while (at < list.length) {
                 var end = at;
@@ -427,7 +427,7 @@ public struct MailStore {
         if (rows.rowCount() == 0) {
             return Ok(false);
         }
-        grown(reply.append(textOr(rows.text(0, 0))))?;
+        grown(reply.append(rows.text(0, 0) ?? ""))?;
         return Ok(true);
     }
 
@@ -491,8 +491,8 @@ public struct MailStore {
         if (rows.rowCount() == 0) {
             return Ok(0);
         }
-        grown(id.append(textOr(rows.text(0, 0))))?;
-        grown(policy.append(textOr(rows.text(0, 1))))?;
+        grown(id.append(rows.text(0, 0) ?? ""))?;
+        grown(policy.append(rows.text(0, 1) ?? ""))?;
         return Ok(rows.int64(0, 2) ?? 0);
     }
 
@@ -572,7 +572,7 @@ public struct MailStore {
         if (rows.rowCount() == 0) {
             return Ok(false);
         }
-        grown(selectorOut.append(textOr(rows.text(0, 0))))?;
+        grown(selectorOut.append(rows.text(0, 0) ?? ""))?;
         match (rows.bytea(0, 1, keyOut)) {
             Ok(_) => {}
             Err(e) => { return Err(StoreError.Db(e)); }
@@ -1261,13 +1261,5 @@ fn orElse<T: Copy>(value: T?, fallback: T) -> T {
     match (value) {
         Some(v) => { return v; }
         null => { return fallback; }
-    }
-}
-
-/// `value`, or empty for `null`.
-fn textOr(value: StringView?) -> StringView {
-    match (value) {
-        Some(v) => { return v; }
-        null => { return ""; }
     }
 }

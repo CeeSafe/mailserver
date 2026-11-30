@@ -35,7 +35,7 @@ fn hasRule(prefix: StringView, name: Slice<u8>) -> bool {
         Err(_) => { return false; }
     }
     var lo: usize = 0;
-    var hi = PSL_COUNT;
+    var hi = PSL_RULES.length;
     while (lo < hi) {
         let mid = (lo + hi) / 2;
         let c = compareBytes(PSL_RULES[mid].bytes(), key.view());

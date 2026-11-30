@@ -758,7 +758,7 @@ async fn guardScenario(port: u16, root: StringView, checks: borrow mut Vector<bo
     grown(checks.push(await store.authBlocked("192.0.2.1")?))?;
     // A good login clears an address's count below the threshold.
     for (n in 0..9) {
-        let ignored = await store.authFailed("192.0.2.2", "")?;
+        let _ = await store.authFailed("192.0.2.2", "")?;
     }
     await store.authSucceeded("192.0.2.2")?;
     grown(checks.push(!(await store.authFailed("192.0.2.2", "")?)))?;

@@ -247,7 +247,7 @@ async fn audit(
         return;
     }
     var rows = PgRows.create();
-    let ignored = await queryRows(ctx, sqlAudit(), params, mut rows);
+    let _ = await queryRows(ctx, sqlAudit(), params, mut rows);
 }
 
 /// `audit` for the caller.

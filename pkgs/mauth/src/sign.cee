@@ -14,7 +14,6 @@ import sha256.Sha256;
 const MAX_SIGN_HEADER: usize = 256 * 1024;
 
 /// The fields signed when present (lowercase), and whether each is oversigned.
-const SIGNED_COUNT: usize = 20;
 const SIGNED: [StringView; 20] = [
     "from", "to", "cc", "subject", "date", "reply-to", "message-id", "in-reply-to", "references", "sender",
     "mime-version", "content-type", "content-transfer-encoding", "content-disposition", "list-id", "list-unsubscribe",
@@ -109,7 +108,7 @@ public struct DkimSigner {
         let block = this.header.view();
         // h=: each signed field as often as it appears, the oversigned ones once more.
         var names = Vector<u8>.create();
-        for (i in 0..SIGNED_COUNT) {
+        for (i in 0..SIGNED.length) {
             let name = SIGNED[i];
             var n = fieldCount(block, name.bytes());
             if (i < OVERSIGNED) {
@@ -149,7 +148,7 @@ public struct DkimSigner {
         // What is signed (§3.7): the h= fields, picked from the bottom up, then this field without its CRLF.
         var data = Vector<u8>.create();
         var taken = Vector<usize>.create(); // per name: how many of its instances are used so far
-        for (i in 0..SIGNED_COUNT) {
+        for (i in 0..SIGNED.length) {
             grown(taken.push(0))?;
         }
         var pos: usize = 0;
@@ -162,7 +161,7 @@ public struct DkimSigner {
             let name = h[pos..end];
             pos = end + 1;
             var which: usize = 0;
-            for (i in 0..SIGNED_COUNT) {
+            for (i in 0..SIGNED.length) {
                 if (SIGNED[i].bytes().equalsIgnoreAsciiCase(name)) {
                     which = i;
                 }
