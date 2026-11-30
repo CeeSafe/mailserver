@@ -218,7 +218,7 @@ public fn parseSearch(r: borrow mut CommandReader, q: borrow mut SearchQuery) ->
     var top = Vector<usize>.create();
     loop {
         let k = searchKey(r, q, 0)?;
-        grew(top.push(k))?;
+        top.push(k)?;
         if (r.atEnd()) {
             break;
         }
@@ -228,7 +228,7 @@ public fn parseSearch(r: borrow mut CommandReader, q: borrow mut SearchQuery) ->
 }
 
 fn pushKey(q: borrow mut SearchQuery, key: SearchKey) -> Result<usize, ParseError> {
-    grew(q.keys.push(key))?;
+    q.keys.push(key)?;
     return Ok(q.keys.length - 1);
 }
 
@@ -249,7 +249,7 @@ fn andOf(q: borrow mut SearchQuery, list: borrow mut Vector<usize>) -> Result<us
     key.a = q.operands.length;
     key.b = list.length;
     for (k in list.view()) {
-        grew(q.operands.push(k))?;
+        q.operands.push(k)?;
         if (q.keys[k].level > key.level) {
             key.level = q.keys[k].level;
         }
@@ -261,7 +261,7 @@ fn andOf(q: borrow mut SearchQuery, list: borrow mut Vector<usize>) -> Result<us
 fn stringArg(r: borrow mut CommandReader, q: borrow mut SearchQuery) -> Result<Span, ParseError> {
     let span = r.astring()?;
     let start = q.strings.length;
-    grew(q.strings.extend(r.text(span)))?;
+    q.strings.extend(r.text(span))?;
     return Ok(Span { start: start, length: span.length });
 }
 
@@ -279,7 +279,7 @@ fn searchKey(r: borrow mut CommandReader, q: borrow mut SearchQuery, depth: u32)
         var list = Vector<usize>.create();
         while (!r.closeIfNext()) {
             let k = searchKey(r, q, depth + 1)?;
-            grew(list.push(k))?;
+            list.push(k)?;
         }
         if (list.length == 0) {
             return Err(ParseError.UnknownSearchKey);
@@ -372,7 +372,7 @@ fn keywordArg(r: borrow mut CommandReader, q: borrow mut SearchQuery) -> Result<
         Err(e) => { return Err(e); }
     };
     let start = q.strings.length;
-    grew(q.strings.extend(r.text(span)))?;
+    q.strings.extend(r.text(span))?;
     return Ok(Span { start: start, length: span.length });
 }
 

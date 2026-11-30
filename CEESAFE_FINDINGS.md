@@ -63,11 +63,13 @@ A second pass removed what 0.18.0's cleanup had missed, and code shaped by gaps 
   Their error enums now mark the variant `@from OutOfMemory(AllocError)` (`EasFail.Memory` in meas), so `?` converts
   directly. mstore's `filed` became `@from File(FileError)`, and mimap's `io` and `parsed` became `@from` variants of
   `Problem`.
+- **`==` survives a payload.** mimap's `ParseError` is compared with `==` (`NO [TOOBIG]`, and the parser tests), and
+  N0207 refuses `==` on an enum with payloads, so its `grew` adapter stayed at first. `@derive(Equal)` (ADR 0087,
+  type-system.md §28.7) gives such an enum `==`, so it now has `@from OutOfMemory(AllocError)` too, and `grew` is gone.
+  N0207's hint named only `match`, which is how this was missed.
 - **Kept on purpose:**
   - `StoreError.Db` has no `@from`. A `?` on a `PgError` must not bypass `dbError`, which maps unique and
     foreign-key violations to `Exists` and `NotFound`.
-  - mimap's `ParseError` stays payload-free, with its `grew` adapter, because the code and tests compare it with `==`
-    (N0207 refuses `==` on an enum with payloads).
   - Adapters that map differently from `@from` stay: `bound`, `pg`, `storeErr`, `stored`, `wireResult`, `keyResult`,
     `added`, mimap's `mem` (two steps) and mauth's `grown` (into pkey's `KeyError`, another package's enum).
 - Smaller items:

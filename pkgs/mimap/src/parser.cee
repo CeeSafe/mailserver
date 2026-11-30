@@ -37,6 +37,7 @@ public struct Span {
 }
 
 /// Why a command is not valid, for a `BAD` (or, for `LiteralTooLarge`, a `NO [TOOBIG]`) answer.
+@derive(Equal)
 public enum ParseError {
     EmptyCommand,
     UnexpectedSpace,
@@ -75,7 +76,7 @@ public enum ParseError {
     BadStoreAction,
     UnknownStatusItem,
     UnknownSearchKey,
-    OutOfMemory,
+    @from OutOfMemory(AllocError),
 }
 
 /// The text for a `BAD` response.
@@ -117,7 +118,7 @@ public fn describeError(e: ParseError) -> StringView => match (e) {
     ParseError.BadStoreAction => "invalid STORE data item",
     ParseError.UnknownStatusItem => "unknown STATUS item",
     ParseError.UnknownSearchKey => "unknown search key",
-    ParseError.OutOfMemory => "out of memory",
+    ParseError.OutOfMemory(_) => "out of memory",
 };
 
 /// What a reader may hold. The line length is the session's to enforce; these bound everything else.
@@ -448,11 +449,6 @@ fn orFail<T>(v: T?, e: ParseError) -> Result<T, ParseError> => match (v) {
     null => Err(e),
 };
 
-fn grew<T>(r: Result<T, AllocError>) -> Result<T, ParseError> => match (r) {
-    Ok(v) => Ok(v),
-    Err(_) => Err(ParseError.OutOfMemory),
-};
-
 /// Reads one command at a time. Feed it with `feedLine` and `feedLiteral` until `feedLine` says `Complete`, then read
 /// the arguments with the typed helpers, then `finish`, then `reset` for the next command.
 @noncopy
@@ -623,7 +619,7 @@ public struct CommandReader {
                 )) TokenKind.Nil else TokenKind.Atom);
                 this.reserve(run.length)?;
                 let start = this.data.length;
-                grew(this.data.extend(run))?;
+                this.data.extend(run)?;
                 this.addToken(kind, start, run.length, space, c)?;
                 at = stop;
             } else {
@@ -650,7 +646,7 @@ public struct CommandReader {
         if ((bytes.length as u64) > this.remaining) {
             return Err(ParseError.LiteralOverrun);
         }
-        grew(this.data.extend(bytes))?;
+        this.data.extend(bytes)?;
         this.remaining -= bytes.length as u64;
         if (this.remaining == 0) {
             this.state = STATE_LINE;
@@ -680,7 +676,7 @@ public struct CommandReader {
                 return Err(ParseError.MissingSpace);
             }
         }
-        return grew(this.tokens.push(Token { kind: kind, start: start, length: length, spaceBefore: space }));
+        return Ok(this.tokens.push(Token { kind: kind, start: start, length: length, spaceBefore: space })?);
     }
 
     fn isAppend(borrow this) -> bool {
@@ -727,14 +723,14 @@ public struct CommandReader {
                 if (e != DQUOTE && e != BACKSLASH) {
                     return Err(ParseError.BadEscape);
                 }
-                grew(this.data.push(e))?;
+                this.data.push(e)?;
                 i += 1;
                 continue;
             }
             if (c < SP || c == 0x7f) {
                 return Err(ParseError.BadCharacter);
             }
-            grew(this.data.push(c))?;
+            this.data.push(c)?;
         }
         this.addToken(TokenKind.Quoted, start, this.data.length - start, space, DQUOTE)?;
         return Ok(i);
@@ -1027,7 +1023,7 @@ public struct CommandReader {
         this.open()?;
         while (!this.closeIfNext()) {
             let f = this.flag()?;
-            grew(into.push(f))?;
+            into.push(f)?;
         }
         return Ok();
     }
@@ -1038,10 +1034,10 @@ public struct CommandReader {
             return this.flagList(into);
         }
         let f = this.flag()?;
-        grew(into.push(f))?;
+        into.push(f)?;
         while (!this.atEnd()) {
             let g = this.flag()?;
-            grew(into.push(g))?;
+            into.push(g)?;
         }
         return Ok();
     }
@@ -1095,7 +1091,7 @@ public struct CommandReader {
             )) StatusItem.UidValidity else (if (this.tokenIs(t, "UNSEEN")) StatusItem.Unseen else {
                 return Err(ParseError.UnknownStatusItem);
             }))));
-            grew(into.push(item))?;
+            into.push(item)?;
         }
         return Ok();
     }
@@ -1236,7 +1232,7 @@ public struct CommandReader {
             if (n == 0) {
                 return Err(ParseError.BadSection);
             }
-            grew(into.parts.push(checkedTruncate<u32>(n) ?? 0))?;
+            into.parts.push(checkedTruncate<u32>(n) ?? 0)?;
             section.partsCount += 1;
             needText = false;
             if (at < e && this.data[at] == 0x2e) {
@@ -1289,7 +1285,7 @@ public struct CommandReader {
                         return Err(ParseError.BadSection);
                     }
                 };
-                grew(into.fields.push(field))?;
+                into.fields.push(field)?;
                 section.fieldsCount += 1;
             }
             if (section.fieldsCount == 0) {
@@ -1333,14 +1329,14 @@ public struct CommandReader {
                 return Err(ParseError.BadPartial);
             }
         }
-        return grew(into.items.push(att));
+        return Ok(into.items.push(att)?);
     }
 }
 
 fn pushSimple(into: borrow mut FetchRequest, kind: FetchKind) -> Result<void, ParseError> {
     let section = Section { partsAt: 0, partsCount: 0, text: SectionText.Whole, fieldsAt: 0, fieldsCount: 0 };
-    return grew(
-        into.items.push(FetchAtt { kind: kind, peek: false, section: section, partial: false, origin: 0, count: 0 }),
+    return Ok(
+        into.items.push(FetchAtt { kind: kind, peek: false, section: section, partial: false, origin: 0, count: 0 })?,
     );
 }
 
@@ -1411,7 +1407,7 @@ public fn parseSequenceSet(text: Slice<u8>, into: borrow mut Vector<SeqRange>) -
                 SeqRange { first: n, last: n }
             }
         };
-        grew(into.push(r))?;
+        into.push(r)?;
     }
     return Ok();
 }
