@@ -5,7 +5,7 @@ kind = "library"
 tests = ["tests"]
 
 [dependencies]
-postgres = { path = "../../../PostgresClient-wt-ceetls" }
+postgres = { path = "../../../PostgresClient" }
 diskio = { path = "../../../../CeeSafeLibs/diskio" }
 sha256 = { path = "../../../../CeeSafeLibs/sha256" }
 encoding = { path = "../../../../CeeSafeLibs/encoding" }

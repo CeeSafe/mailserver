@@ -6,7 +6,7 @@ tests = ["tests"]
 
 [dependencies]
 mhttp = { path = "../mhttp" }
-ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "8023f8ae019c982546fcb2718383c4641e8049c1", dir = "tls" }
-ceetls_pkey = { git = "https://github.com/CeeSafe/ceetls.git", rev = "8023f8ae019c982546fcb2718383c4641e8049c1", dir = "pkey" }
+ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "tls" }
+ceetls_pkey = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "pkey" }
 sha256 = { path = "../../../../CeeSafeLibs/sha256" }
 encoding = { path = "../../../../CeeSafeLibs/encoding" }

@@ -1,18 +1,20 @@
 # syntax=docker/dockerfile:1.7
 #
-# The mail server, built with ceesafec (CeeSafe to C, then cc) and run on distroless (glibc, OpenSSL 3, CA roots),
-# as a non-root user. Build it with deploy/build-image.sh: the package's path dependencies (CeeSafeLibs, and
-# PostgresClient beside this package) come in as named build contexts, in the layout ceesafe.toml expects.
+# The mail server, built with ceesafec (CeeSafe to C, then cc) and run on distroless (glibc, CA roots), as a non-root
+# user. TLS and signatures are ceetls's, in CeeSafe: the binary links no OpenSSL. Build it with
+# deploy/build-image.sh: the package's path dependencies (CeeSafeLibs, and PostgresClient beside this package) come in
+# as named build contexts, in the layout ceesafe.toml expects; its git dependencies (ceetls) are fetched by the build.
 #
 # The container listens on unprivileged ports (see deploy/mailserver.toml.example); compose maps the public ones.
 
-ARG CEESAFE_VERSION=v0.95.36
+# ceetls needs 0.95.77 or later.
+ARG CEESAFE_VERSION=v0.95.82
 
 FROM debian:bookworm-slim AS build
 ARG CEESAFE_VERSION
 ARG TARGETARCH
 RUN apt-get -o Acquire::Retries=5 update \
-    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends build-essential libssl-dev ca-certificates curl \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends build-essential git ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 # The compiler, from its GitHub release, checked against the release's SHA256SUMS.
 RUN set -eu; \

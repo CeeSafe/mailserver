@@ -11,7 +11,7 @@ mhttp = { path = "../mhttp" }
 msmtp = { path = "../msmtp" }
 mstore = { path = "../mstore" }
 mmime = { path = "../mmime" }
-postgres = { path = "../../../PostgresClient-wt-ceetls" }
+postgres = { path = "../../../PostgresClient" }
 encoding = { path = "../../../../CeeSafeLibs/encoding" }
 sha256 = { path = "../../../../CeeSafeLibs/sha256" }
 diskio = { path = "../../../../CeeSafeLibs/diskio" }

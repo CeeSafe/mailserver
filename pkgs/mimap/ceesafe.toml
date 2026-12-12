@@ -8,5 +8,5 @@ tests = ["tests"]
 msmtp = { path = "../msmtp" }
 mstore = { path = "../mstore" }
 mmime = { path = "../mmime" }
-ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "8023f8ae019c982546fcb2718383c4641e8049c1", dir = "tls" }
+ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "tls" }
 diskio = { path = "../../../../CeeSafeLibs/diskio" }

@@ -11,8 +11,8 @@ mauth = { path = "../mauth" }
 mdns = { path = "../mdns" }
 mscan = { path = "../mscan" }
 msieve = { path = "../msieve" }
-postgres = { path = "../../../PostgresClient-wt-ceetls" }
-ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "8023f8ae019c982546fcb2718383c4641e8049c1", dir = "tls" }
+postgres = { path = "../../../PostgresClient" }
+ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "tls" }
 bcrypt = { path = "../../../../CeeSafeLibs/bcrypt" }
 encoding = { path = "../../../../CeeSafeLibs/encoding" }
 sha256 = { path = "../../../../CeeSafeLibs/sha256" }
