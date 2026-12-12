@@ -17,10 +17,10 @@ import macme.keyPem;
 import macme.pemBlocks;
 import macme.readCertificate;
 import macme.selfSignedCertificate;
-import pkey.PrivateKey;
+import ceetls_pkey.PrivateKey;
 import postgres.PgParams;
 import postgres.PgRows;
-import tls.TlsConfig;
+import ceetls_tls.TlsConfig;
 
 /// What renewal needs.
 @noncopy

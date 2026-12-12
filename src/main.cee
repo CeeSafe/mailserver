@@ -41,8 +41,8 @@ import mqueue.TLS_POLICY_VERIFIED;
 import mqueue.relayJanitor;
 import mqueue.relayWorker;
 import mstore.LoginRecord;
-import pkey.KeyKind;
-import pkey.PrivateKey;
+import ceetls_pkey.KeyKind;
+import ceetls_pkey.PrivateKey;
 import encoding.Base64;
 import encoding.Hex;
 import sha256.Sha256;
@@ -55,7 +55,7 @@ import postgres.PgErrors;
 import mdns.IpAddress;
 import mdns.Resolver;
 import mdns.parseIp;
-import tls.TlsConfig;
+import ceetls_tls.TlsConfig;
 import mweb.AcmeSettings;
 import mweb.AdminSettings;
 import mweb.CertificateFiles;
@@ -64,7 +64,7 @@ import mweb.renewCertificates;
 import mweb.writePlaceholder;
 import mweb.WebContext;
 import mweb.watchCertificate;
-import tls.SharedTlsConfig;
+import ceetls_tls.SharedTlsConfig;
 import mweb.WebMode;
 import mweb.WebSettings;
 
@@ -411,7 +411,7 @@ async fn dkimCommand(
     if (command == "dkim-activate") {
         return await store.activateDkimKey(domain.view(), selector);
     }
-    var made: Result<PrivateKey, pkey.KeyError> = Err(pkey.KeyError.BadKey);
+    var made: Result<PrivateKey, ceetls_pkey.KeyError> = Err(ceetls_pkey.KeyError.BadKey);
     if (command == "dkim-import") {
         made = PrivateKey.fromPem(pem.view());
     } else {

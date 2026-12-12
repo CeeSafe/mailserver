@@ -5,6 +5,26 @@ name = "bcrypt"
 source = "path+../../../../CeeSafeLibs/bcrypt"
 
 [[package]]
+name = "ceetls"
+source = "git+https://github.com/CeeSafe/ceetls.git"
+commit = "8023f8ae019c982546fcb2718383c4641e8049c1"
+hash = "sha256:4118636c8fda58e1665ae7386350db424f3912954e186e925929ad59c535258e"
+
+[[package]]
+name = "ceetls_pkey"
+source = "git+https://github.com/CeeSafe/ceetls.git"
+commit = "8023f8ae019c982546fcb2718383c4641e8049c1"
+dir = "pkey"
+hash = "sha256:aa52a2f24812f907f59ca5856da99645d4402692a6fc777d8c1269d24dd8f8d2"
+
+[[package]]
+name = "ceetls_tls"
+source = "git+https://github.com/CeeSafe/ceetls.git"
+commit = "8023f8ae019c982546fcb2718383c4641e8049c1"
+dir = "tls"
+hash = "sha256:a08f4c5dff46a37e787e68fbcd60b4a2ea7e46f9f4ab6e75480133a7b07b5f00"
+
+[[package]]
 name = "diskio"
 source = "path+../../../../CeeSafeLibs/diskio"
 
@@ -73,17 +93,9 @@ name = "mxml"
 source = "path+../mxml"
 
 [[package]]
-name = "pkey"
-source = "path+../../../../CeeSafeLibs/pkey"
-
-[[package]]
 name = "postgres"
-source = "path+../../../PostgresClient"
+source = "path+../../../PostgresClient-wt-ceetls"
 
 [[package]]
 name = "sha256"
 source = "path+../../../../CeeSafeLibs/sha256"
-
-[[package]]
-name = "tls"
-source = "path+../../../../CeeSafeLibs/tls"

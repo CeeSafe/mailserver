@@ -33,7 +33,7 @@ import mstore.Delivered;
 import mstore.Delivery;
 import mstore.MailStore;
 import mstore.StoreError;
-import pkey.PrivateKey;
+import ceetls_pkey.PrivateKey;
 import postgres.PgConfig;
 import postgres.PgConnection;
 import postgres.PgError;
@@ -41,7 +41,7 @@ import postgres.PgParams;
 import postgres.PgRows;
 import sha256.HmacSha256;
 import sha256.Sha256;
-import tls.TlsConfig;
+import ceetls_tls.TlsConfig;
 
 /// Messages read from the source per query (content in the database comes with them).
 const MESSAGE_BATCH: i64 = 25;

@@ -8,8 +8,8 @@ import mhttp.ClientResponse;
 import mhttp.JsonDocument;
 import mhttp.JsonWriter;
 import mhttp.httpRequest;
-import pkey.PrivateKey;
-import tls.TlsConfig;
+import ceetls_pkey.PrivateKey;
+import ceetls_tls.TlsConfig;
 
 /// How many times an authorization or order is polled (a second apart, or as Retry-After says, up to 10 s).
 const POLLS: u32 = 60;

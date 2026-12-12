@@ -6,4 +6,4 @@ tests = ["tests"]
 
 [dependencies]
 msmtp = { path = "../msmtp" }
-tls = { path = "../../../../CeeSafeLibs/tls" }
+ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "8023f8ae019c982546fcb2718383c4641e8049c1", dir = "tls" }

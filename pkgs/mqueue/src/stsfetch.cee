@@ -2,9 +2,9 @@
 // certificate valid for that name under trusted roots, following no redirects, and taking only a 200 response of type
 // text/plain.
 
-import tls.TlsConfig;
-import tls.TlsError;
-import tls.TlsStream;
+import ceetls_tls.TlsConfig;
+import ceetls_tls.TlsError;
+import ceetls_tls.TlsStream;
 
 /// How long a fetch may take in all, in milliseconds (§3.3 suggests a minute at most).
 const STS_FETCH_MS: u64 = 60000;

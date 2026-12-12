@@ -18,8 +18,8 @@ mpim = { path = "pkgs/mpim" }
 mxml = { path = "pkgs/mxml" }
 macme = { path = "pkgs/macme" }
 sha256 = { path = "../../CeeSafeLibs/sha256" }
-postgres = { path = "../PostgresClient" }
-tls = { path = "../../CeeSafeLibs/tls" }
+postgres = { path = "../PostgresClient-wt-ceetls" }
+ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "8023f8ae019c982546fcb2718383c4641e8049c1", dir = "tls" }
 bcrypt = { path = "../../CeeSafeLibs/bcrypt" }
-pkey = { path = "../../CeeSafeLibs/pkey" }
+ceetls_pkey = { git = "https://github.com/CeeSafe/ceetls.git", rev = "8023f8ae019c982546fcb2718383c4641e8049c1", dir = "pkey" }
 encoding = { path = "../../CeeSafeLibs/encoding" }
