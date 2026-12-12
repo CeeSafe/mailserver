@@ -11,7 +11,7 @@ import msmtp.HostResult;
 import msmtp.Message;
 import msmtp.RecipientResult;
 import msmtp.deliverTo;
-import tls.TlsConfig;
+import ceetls_tls.TlsConfig;
 
 fn basePort() -> u16? {
     let text = Environment.variable("FAKEMX_PORT")?;

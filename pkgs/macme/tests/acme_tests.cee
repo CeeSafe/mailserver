@@ -1,8 +1,8 @@
 // Keys, JWS, certificate requests and certificates, checked against what they decode to; tools/check-der.sh has
 // OpenSSL check the same outputs.
 
-import pkey.Signatures;
-import pkey.isGood;
+import ceetls_pkey.Signatures;
+import ceetls_pkey.isGood;
 
 fn namesOf(a: StringView, b: StringView) -> Vector<String> {
     var names = Vector<String>.create();

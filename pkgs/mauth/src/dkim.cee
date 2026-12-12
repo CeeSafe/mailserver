@@ -9,8 +9,8 @@ import mdns.RCODE_NOERROR;
 import mdns.RCODE_NXDOMAIN;
 import mdns.Resolver;
 import mdns.TYPE_TXT;
-import pkey.Signatures;
-import pkey.Verdict;
+import ceetls_pkey.Signatures;
+import ceetls_pkey.Verdict;
 import sha256.Sha256;
 import sha256.constantTimeEqual;
 

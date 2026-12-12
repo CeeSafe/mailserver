@@ -4,7 +4,7 @@
 
 import encoding.Base64;
 import mauth.DkimSigner;
-import pkey.PrivateKey;
+import ceetls_pkey.PrivateKey;
 
 fn readAll(path: StringView) -> Vector<u8> {
     var file = File.open(path)!;

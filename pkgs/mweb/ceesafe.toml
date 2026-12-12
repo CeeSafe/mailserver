@@ -7,7 +7,7 @@ tests = ["tests"]
 [dependencies]
 mhttp = { path = "../mhttp" }
 macme = { path = "../macme" }
-pkey = { path = "../../../../CeeSafeLibs/pkey" }
+ceetls_pkey = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "pkey" }
 diskio = { path = "../../../../CeeSafeLibs/diskio" }
 sha256 = { path = "../../../../CeeSafeLibs/sha256" }
 encoding = { path = "../../../../CeeSafeLibs/encoding" }
@@ -16,7 +16,7 @@ mmime = { path = "../mmime" }
 msieve = { path = "../msieve" }
 mstore = { path = "../mstore" }
 postgres = { path = "../../../PostgresClient" }
-tls = { path = "../../../../CeeSafeLibs/tls" }
+ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "tls" }
 mdav = { path = "../mdav" }
 meas = { path = "../meas" }
 mews = { path = "../mews" }

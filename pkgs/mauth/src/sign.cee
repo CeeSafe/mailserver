@@ -6,8 +6,8 @@
 import encoding.Base64;
 import mmime.AddressList;
 import mmime.parseAddressList;
-import pkey.KeyError;
-import pkey.PrivateKey;
+import ceetls_pkey.KeyError;
+import ceetls_pkey.PrivateKey;
 import sha256.Sha256;
 
 /// The most header a signed message may have; past it the message is sent unsigned.

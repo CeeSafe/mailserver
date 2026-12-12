@@ -15,7 +15,7 @@ import msmtp.TLS_NONE;
 import msmtp.TLS_OPPORTUNISTIC;
 import msmtp.TLS_VERIFIED;
 import mstore.MailStore;
-import tls.Tlsa;
+import ceetls_tls.Tlsa;
 
 /// `[relay] tls_policy`.
 public const TLS_POLICY_OPPORTUNISTIC: u8 = 0;

@@ -3,8 +3,8 @@
 // CA accepts.
 
 import encoding.Base64;
-import pkey.KeyKind;
-import pkey.PrivateKey;
+import ceetls_pkey.KeyKind;
+import ceetls_pkey.PrivateKey;
 import sha256.Sha256;
 
 /// Why a key could not be made or used.
@@ -15,10 +15,10 @@ public enum KeyProblem {
     @from OutOfMemory(AllocError),
 }
 
-fn keyResult<T>(r: Result<T, pkey.KeyError>) -> Result<T, KeyProblem> => match (r) {
+fn keyResult<T>(r: Result<T, ceetls_pkey.KeyError>) -> Result<T, KeyProblem> => match (r) {
     Ok(v) => Ok(v),
-    Err(pkey.KeyError.OutOfMemory) => Err(KeyProblem.OutOfMemory(AllocError.OutOfMemory)),
-    Err(pkey.KeyError.BadKey) => Err(KeyProblem.BadKey),
+    Err(ceetls_pkey.KeyError.OutOfMemory) => Err(KeyProblem.OutOfMemory(AllocError.OutOfMemory)),
+    Err(ceetls_pkey.KeyError.BadKey) => Err(KeyProblem.BadKey),
     Err(_) => Err(KeyProblem.Failed),
 };
 

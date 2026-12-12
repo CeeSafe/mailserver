@@ -3,7 +3,7 @@
 
 import msmtp.Wire;
 import msmtp.WireError;
-import tls.TlsConfig;
+import ceetls_tls.TlsConfig;
 
 /// Why a request failed.
 public enum ClientError {

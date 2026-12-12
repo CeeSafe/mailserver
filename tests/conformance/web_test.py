@@ -384,7 +384,8 @@ class CertificateReload(unittest.TestCase):
 
     def renew(self, directory: str):
         cert, key = os.path.join(directory, "c.pem"), os.path.join(directory, "k.pem")
-        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
+                        "-pkeyopt", "ec_param_enc:named_curve", "-nodes",
                         "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=localhost"],
                        check=True, capture_output=True)
         with open(cert, "rb") as f:

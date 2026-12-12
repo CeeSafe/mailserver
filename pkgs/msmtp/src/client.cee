@@ -4,8 +4,8 @@
 
 import diskio.FileError;
 import diskio.RawFile;
-import tls.TlsConfig;
-import tls.Tlsa;
+import ceetls_tls.TlsConfig;
+import ceetls_tls.Tlsa;
 
 /// A recipient's outcome.
 public const OUTCOME_DELIVERED: u8 = 0;

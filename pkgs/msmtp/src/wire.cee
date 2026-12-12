@@ -1,10 +1,10 @@
 // A connection's bytes: buffered reads of lines and data, buffered writes (flushed when the client is waiting,
 // so pipelined commands get their replies in one write), over plain TCP or TLS, with STARTTLS.
 
-import tls.TlsConfig;
-import tls.TlsError;
-import tls.TlsStream;
-import tls.Tlsa;
+import ceetls_tls.TlsConfig;
+import ceetls_tls.TlsError;
+import ceetls_tls.TlsStream;
+import ceetls_tls.Tlsa;
 
 /// The most bytes a command line may have (RFC 5321 §4.5.3.1.4 says 512; clients send long AUTH lines).
 const MAX_LINE: usize = 8 * 1024;

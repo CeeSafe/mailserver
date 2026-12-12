@@ -38,9 +38,9 @@ import mstore.QueueItem;
 import mstore.Recipient;
 import mstore.StoreError;
 import mstore.StoreErrors;
-import pkey.PrivateKey;
-import tls.TlsConfig;
-import tls.TlsError;
+import ceetls_pkey.PrivateKey;
+import ceetls_tls.TlsConfig;
+import ceetls_tls.TlsError;
 
 /// The relay's settings.
 @noncopy

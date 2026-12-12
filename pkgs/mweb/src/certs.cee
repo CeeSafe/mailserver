@@ -3,7 +3,7 @@
 // in TLS keep the certificate they started with.
 
 import msmtp.SmtpContext;
-import tls.TlsConfig;
+import ceetls_tls.TlsConfig;
 
 /// The certificate chain and key files, and what was loaded from them last.
 @noncopy

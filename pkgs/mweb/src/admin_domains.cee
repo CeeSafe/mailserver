@@ -249,7 +249,7 @@ async fn newDkimKey(
     selector: StringView,
     dns: borrow mut Vector<u8>,
 ) -> Result<bool, AllocError> {
-    let generated: Result<pkey.PrivateKey, macme.KeyProblem> = await Async.blocking(() => generateKey());
+    let generated: Result<ceetls_pkey.PrivateKey, macme.KeyProblem> = await Async.blocking(() => generateKey());
     let key = match (generated) {
         Ok(k) => k,
         Err(_) => { return Ok(false); }

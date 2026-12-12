@@ -5,8 +5,8 @@ import mdns.Resolver;
 import mdns.appendIpCanonical;
 import mscan.Breaker;
 import mstore.MailStore;
-import tls.SharedTlsConfig;
-import tls.TlsConfig;
+import ceetls_tls.SharedTlsConfig;
+import ceetls_tls.TlsConfig;
 
 /// The listener a connection came in on.
 public enum SmtpMode {
