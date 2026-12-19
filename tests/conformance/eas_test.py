@@ -570,6 +570,27 @@ class Mail(unittest.TestCase):
         self.assertEqual(body.text("Type"), "4")
         # The stored message: the server's Received and Authentication-Results fields, then what was sent.
         self.assertTrue(body.find("Data").data.endswith(raw))
+        # iOS opens a message with a Sync whose only command is Fetch. Such a Sync reads: its key stays, as on
+        # Exchange, because iOS keeps the key it sent and drops a response with another one (the body never showed).
+        ios_options = [("AirSync:FilterType", "5"), ("AirSync:MIMESupport", "2"),
+                       ("AirSyncBase:BodyPreference", [("AirSyncBase:Type", "4")])]
+        doc = sync("MAIL1", self.inbox, Mail.key, extra=[("AirSync:GetChanges", "0")], options=ios_options,
+                   commands=[("AirSync:Fetch", [("AirSync:ServerId", sid)])])
+        self.assertEqual(doc.text("SyncKey"), Mail.key, "a Fetch-only Sync keeps the key")
+        fetched = doc.find("Responses").find("Fetch")
+        self.assertEqual(fetched.text("Status"), "1")
+        self.assertTrue(fetched.find("Body").find("Data").data.endswith(raw))
+        # The device goes on with the same key: no replay, no changes, the same key again.
+        doc = sync("MAIL1", self.inbox, Mail.key, options=ios_options)
+        self.assertEqual(doc.text("Status"), "1")
+        self.assertEqual(doc.text("SyncKey"), Mail.key)
+        self.assertEqual(commands_of(doc), [])
+        # A Change with the Fetch still moves the key on.
+        doc = sync("MAIL1", self.inbox, Mail.key, commands=[
+            ("AirSync:Change", [("AirSync:ServerId", sid), ("AirSync:ApplicationData", [("Email:Read", "1")])]),
+            ("AirSync:Fetch", [("AirSync:ServerId", sid)])])
+        self.assertNotEqual(doc.text("SyncKey"), Mail.key)
+        Mail.key = doc.text("SyncKey")
         # GetAttachment, as 12.1 devices fetch them.
         status, _, r = post("GetAttachment", None, device="MAIL1", version="12.1",
                             extra="&AttachmentName=" + reference)
