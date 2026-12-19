@@ -520,8 +520,8 @@ async fn syncCollection(
     var hadCommands = false;
     match (doc.child(collection, NS_AIRSYNC, "Commands")) {
         Some(commands) => {
-            hadCommands = true;
             await clientCommands(mail, s, connection, doc, commands, f, collectionId, next, mut answers)?;
+            hadCommands = changesState(doc, commands)?;
         }
         null => {}
     }
@@ -684,6 +684,20 @@ async fn writeItem(
         return writeEvent(w, object.data.view().bytes(), opts, s.version);
     }
     return writeContact(w, object.data.view().bytes(), opts);
+}
+
+/// Whether a Sync's Commands change the folder: a Fetch only reads. A Sync that only fetches keeps its SyncKey, as
+/// Exchange's does: iOS keeps the key it sent for one and drops a response that carries a new key, so a body fetched
+/// that way reached the phone as "This message cannot be displayed".
+fn changesState(doc: borrow XmlDocument, commands: usize) -> Result<bool, EasFail> {
+    var list = Vector<usize>.create();
+    doc.children(commands, mut list)?;
+    for (c in list.view()) {
+        if (!doc.is(c, NS_AIRSYNC, "Fetch")) {
+            return Ok(true);
+        }
+    }
+    return Ok(false);
 }
 
 async fn clientCommands(

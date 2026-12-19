@@ -7,8 +7,8 @@
 #
 # The container listens on unprivileged ports (see deploy/mailserver.toml.example); compose maps the public ones.
 
-# ceetls needs 0.95.77 or later.
-ARG CEESAFE_VERSION=v0.95.82
+# ceetls needs 0.95.77 or later; pinned to the release the tests last ran with.
+ARG CEESAFE_VERSION=v0.95.113
 
 FROM debian:bookworm-slim AS build
 ARG CEESAFE_VERSION

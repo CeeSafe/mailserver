@@ -49,6 +49,8 @@ jobs:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.TAGS }}
+          # Pinned: PostgresClient's main (1531850) names sha256 and encoding by git without updating its
+          # ceesafe.lock, and ceesafec refuses that (N0324). These are the heads of 12 December, when v1.0.16 was built.
           build-contexts: |
-            ceesafelibs=https://github.com/CeeSafe/CeeSafeLibs.git
-            postgresclient=https://github.com/CeeSafe/PostgresClient.git#main
+            ceesafelibs=https://github.com/CeeSafe/CeeSafeLibs.git#ded997ebdb534823d329f6268e2208e068cfb1fb
+            postgresclient=https://github.com/CeeSafe/PostgresClient.git#20306f905025cb4dc53fded4451dd4ef7140a0d0
