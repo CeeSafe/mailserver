@@ -303,9 +303,9 @@ fn writeBody(w: borrow mut WbxmlWriter, m: borrow LoadedMessage, opts: BodyOptio
             w.element(PAGE_BASE, "Truncated", "1");
         }
         if (cut > 0) {
-            w.start(PAGE_BASE, "Data");
-            w.opaque(all[0..cut]);
-            w.end();
+            // An inline string, as Exchange sends it: iOS shows a MIME body sent as opaque data as "This message
+            // cannot be displayed". textBytes falls back to opaque only for a message holding a NUL.
+            w.elementBytes(PAGE_BASE, "Data", all[0..cut]);
         }
         w.end();
         return Ok();
