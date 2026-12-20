@@ -26,12 +26,19 @@ public enum JwtError {
     Malformed,
     BadSignature,
     Expired,
+    /// The secret is shorter than `JWT_MIN_SECRET`: every token is refused, since one signed with an empty or
+    /// guessable secret proves nothing.
+    WeakSecret,
     OutOfMemory,
 }
 
 /// The claims of `token` when it is an HS256 JWT signed with `secret`, not expired at `nowSeconds` (and not before
-/// its `nbf`). `exp` is required.
+/// its `nbf`). `exp` is required. A `secret` shorter than `JWT_MIN_SECRET` refuses every token: the default is
+/// empty, and an HMAC under an empty key is one anyone can compute.
 public fn verifyJwt(secret: Slice<u8>, token: Slice<u8>, nowSeconds: i64) -> Result<JsonDocument, JwtError> {
+    if (secret.length < JWT_MIN_SECRET) {
+        return Err(JwtError.WeakSecret);
+    }
     var dots: usize = 0;
     var first: usize = 0;
     var second: usize = 0;

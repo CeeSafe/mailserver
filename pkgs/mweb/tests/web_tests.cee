@@ -29,6 +29,10 @@ fn refused(r: Result<mhttp.JsonDocument, JwtError>, want: JwtError) -> bool => m
             JwtError.Expired => true,
             _ => false,
         },
+        JwtError.WeakSecret => match (e) {
+            JwtError.WeakSecret => true,
+            _ => false,
+        },
         JwtError.OutOfMemory => false,
     },
 };
@@ -66,6 +70,21 @@ fn signsAndRefuses() -> Result<void, TestFailure> {
     Check.isTrue(refused(verifyJwt(secret, "a.b".bytes(), 0), JwtError.Malformed), "two parts")?;
     Check.isTrue(refused(verifyJwt(secret, "..".bytes(), 0), JwtError.Malformed), "empty parts")?;
     return Ok();
+}
+
+@test
+fn refusesEveryTokenUnderAShortSecret() -> Result<void, TestFailure> {
+    // The empty secret is the default: a token signed with it must not pass, or anyone could mint an admin token.
+    var token = Vector<u8>.create();
+    let claims = "{\"sub\":\"1\",\"admin_role\":\"server\",\"exp\":2000000000}".bytes();
+    signJwt("".bytes(), claims, mut token)!;
+    Check.isTrue(refused(verifyJwt("".bytes(), token.view(), 1900000000), JwtError.WeakSecret), "empty secret")?;
+    let short = "0123456789abcdef0123456789abcde".bytes(); // 31 bytes
+    signJwt(short, claims, mut token)!;
+    Check.isTrue(refused(verifyJwt(short, token.view(), 1900000000), JwtError.WeakSecret), "31-byte secret")?;
+    let enough = "0123456789abcdef0123456789abcdef".bytes(); // 32 bytes: the minimum
+    signJwt(enough, claims, mut token)!;
+    return Check.isTrue(verifyJwt(enough, token.view(), 1900000000).isOk(), "32-byte secret");
 }
 
 @test
