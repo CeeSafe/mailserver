@@ -61,10 +61,11 @@ spamd = "172.30.53.11:783"
 workers = 8
 srs_secret = "CHANGE_ME: long random text"
 
-# With CosmoProxy in front (deploy/docker-compose.cosmoproxy.yml): it sends PROXY v2 headers from the Docker
-# bridge, and only from there are they taken.
+# With CosmoProxy in front (deploy/docker-compose.cosmoproxy.yml): it sends PROXY v2 headers, and they are taken
+# only from the Docker bridge's gateway, where its connections arrive (the subnet is fixed in docker-compose.yml).
+# Keep this narrow: whoever may send a PROXY header may claim any client address.
 # [proxy]
-# from = "172.16.0.0/12"
+# from = "172.30.53.1"
 
 # The cutover (deploy/CUTOVER.md): the old CosmoMailServer database, and its content store.
 # [import]

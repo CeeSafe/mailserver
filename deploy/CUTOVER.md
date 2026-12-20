@@ -28,7 +28,8 @@ PLATFORM=linux/amd64 deploy/build-image.sh 1.0.0   # from an arm64 Mac for an x8
 On the VPS, in `/opt/mailserver-new`: `docker-compose.yml`, `docker-compose.cosmoproxy.yml`, `.env` (from
 `.env.example`), and `mailserver.toml` (from `mailserver.toml.example`) with:
 
-- `[proxy] from = "172.16.0.0/12"`, `[tls]` at CosmoProxy's files, `[acme] directory = ""`;
+- `[proxy] from = "172.30.53.1"` (the Docker bridge's gateway, where CosmoProxy's connections arrive), `[tls]` at
+  CosmoProxy's files, `[acme] directory = ""`;
 - `[import]` pointing at the old database and CosmoS3 (the old compose network's names, or published ports);
 - for the shadow run only, the mail ports moved off the ones CosmoProxy uses (edit the cosmoproxy override's
   loopback ports to, say, 26025/26587/26465/26993/26143), so both servers run side by side.

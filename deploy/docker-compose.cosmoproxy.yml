@@ -3,7 +3,10 @@
 # certificates. The mail server then takes:
 #   - the mail ports on the loopback ports CosmoProxy's tcp blocks proxy to (the same ones as before, so the
 #     CosmoProxyfile does not change at the cutover);
-#   - PROXY headers from the Docker bridge: in mailserver.toml, [proxy] from = "172.16.0.0/12";
+#   - PROXY headers from the Docker bridge's gateway only: in mailserver.toml, [proxy] from = "172.30.53.1".
+#     CosmoProxy, on the host, reaches the loopback ports below through Docker, so its connections arrive from the
+#     gateway of the subnet docker-compose.yml fixes (172.30.53.0/24). Trusting all of 172.16.0.0/12 would let any
+#     container on the host send a PROXY header and claim any client address (SPF, the login guard);
 #   - CosmoProxy's certificate files for SMTPS, IMAPS and STARTTLS (reloaded when CosmoProxy renews them): [tls]
 #     certificate = "/certs/fullchain.pem", key = "/certs/key.pem", and [acme] directory = "";
 #   - everything CosmoProxy terminates HTTPS for, on the [http] proxied listener (127.0.0.1:9185), which trusts
