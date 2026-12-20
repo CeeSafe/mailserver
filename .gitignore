@@ -4,3 +4,10 @@ __pycache__/
 .DS_Store
 *.orig
 pkgs/mmime/tests/corpus/
+
+# Benchmark builds (benchmark.sh output): binaries, not source
+.benchmarks/builds/
+
+# Claude Code per-user state
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

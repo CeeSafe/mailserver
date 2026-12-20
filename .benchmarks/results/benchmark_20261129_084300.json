@@ -1,0 +1,18 @@
+{
+  "benchmark": {
+    "label": "after-phase-2",
+    "timestamp": "2026-11-29T04:43:00Z",
+    "git_commit": "5afd97c",
+    "git_dirty": 0,
+    "ceesafec_version": "0.95.29"
+  },
+  "metrics": {
+    "diagnostics_count": 0,
+    "check_time_ms": 1918,
+    "build_time_ms": 84010,
+    "binary_size_bytes": 2719320,
+    "binary_size_mb": 2.59,
+    "test_results": {"duration": 125420, "count": 17, "passed": 17},
+    "format_issues": 0
+  }
+}
