@@ -144,7 +144,10 @@ Most packages have a README with design notes and test details.
 
 **Dependencies:**
 - `../PostgresClient`, a native Postgres client written in CeeSafe;
-- from `../../CeeSafeLibs`: `tls` (OpenSSL 3), `pkey`, `bcrypt`, `sha256`, `encoding` and `diskio`.
+- `diskio`, from the sibling checkout `../../CeeSafeLibs`;
+- by git, pinned in `ceesafe.toml` and fetched by the build: [ceetls](https://github.com/CeeSafe/ceetls) for TLS,
+  keys and signatures (`ceetls_tls`, `ceetls_pkey`; written in CeeSafe, so the binary links no OpenSSL), and
+  `sha256`, `encoding` and `bcrypt` from CeeSafeLibs.
 
 [PORTING_PLAN.md](PORTING_PLAN.md) records the port phase by phase.
 
@@ -164,8 +167,8 @@ cd mailserver
 ```
 
 **You need:**
-- `ceesafec`; the Dockerfile pins v0.95.36;
-- a C compiler and OpenSSL 3 (on macOS, Homebrew's `openssl@3`);
+- `ceesafec` 0.95.77 or later (ceetls needs it); the Dockerfile pins v0.95.113;
+- a C compiler (no OpenSSL: TLS is ceetls's);
 - Postgres 14 or later;
 - the sibling checkouts `../PostgresClient` and `../../CeeSafeLibs` (above).
 
@@ -296,8 +299,8 @@ PLATFORM=linux/amd64 deploy/build-admin-ui.sh 1.0.0                    # mailser
 ```
 
 - **Mail server image:** `Dockerfile` downloads `ceesafec` from its GitHub release, checks it against
-  `SHA256SUMS`, and builds against OpenSSL. The runtime image is distroless and runs as non-root (uid 65532), at about
-  40 MB.
+  `SHA256SUMS`, and builds without OpenSSL (TLS and signatures are ceetls's). The runtime image is distroless and runs
+  as non-root (uid 65532), at about 25 MB.
 - **Admin UI image:** `build-admin-ui.sh` builds the Nuxt frontend with vite+ (`vp install && vp run build`) in a
   temporary copy. Only the Nitro output goes into a `node:22-slim` image.
 

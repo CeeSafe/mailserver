@@ -90,7 +90,7 @@ s.spawn(async () => await relayWorker(relay, store));
   - `published` (the default): what each recipient domain publishes. DANE takes precedence (RFC 8461 §2).
     - **DANE (RFC 7672).** It applies when the resolver validated the MX answer, the host's addresses and its
       `_25._tcp` TLSA records with DNSSEC (the AD bit; mdns asks for it). Usable DANE-TA or DANE-EE records
-      authenticate the server through OpenSSL's DANE, in tls. Records that are all unusable still require TLS,
+      authenticate the server through ceetls's DANE (`ceetls_tls.Tlsa`). Records that are all unusable still require TLS,
       unauthenticated. A failed TLSA lookup skips the host.
     - **MTA-STS (RFC 8461).** The `_mta-sts` TXT record's id says whether the cached policy is current; otherwise
       `https://mta-sts.<domain>/.well-known/mta-sts.txt` is fetched (`src/stsfetch.cee`). It needs a certificate valid
