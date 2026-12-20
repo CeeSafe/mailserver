@@ -55,9 +55,12 @@
 //     s3_access_key = "default"
 //     s3_secret_key = "default"
 //     [proxy]
-//     from = "127.0.0.1, 172.16.0.0/12"   # TCP proxies (CosmoProxy, HAProxy) whose SMTP and IMAP connections start
+//     from = "172.30.53.1"            # TCP proxies (CosmoProxy, HAProxy) whose SMTP and IMAP connections start
 //                                     # with a PROXY header (v1 or v2) giving the client's address; required from
-//                                     # them, never read from anyone else. Empty: no proxy.
+//                                     # them, never read from anyone else. Empty: no proxy. Addresses or networks,
+//                                     # comma-separated; list as few as work: whoever may send the header may
+//                                     # claim any client address. A proxy on the host reaching a container's
+//                                     # published port arrives from the Docker bridge's gateway.
 //     [dns]
 //     servers = "1.1.1.1, 9.9.9.9"   # default: /etc/resolv.conf's
 //     port = 53
