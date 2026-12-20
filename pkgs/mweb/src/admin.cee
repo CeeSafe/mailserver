@@ -85,6 +85,13 @@ async fn authorize(
         let token = bearer[7..].trim();
         let claims = match (verifyJwt(settings.jwtSecret.bytes(), token.bytes(), Clock.unixMillis() / 1000)) {
             Ok(c) => c,
+            Err(JwtError.WeakSecret) => {
+                return Ok(
+                    Authorized.Refused(
+                        Response.error(503, "JWT is not configured: set [admin] jwt_secret (at least 32 characters).")?,
+                    ),
+                );
+            }
             Err(_) => { return Ok(Authorized.Refused(Response.error(401, "Invalid or expired token.")?)); }
         };
         let root = claims.root();
