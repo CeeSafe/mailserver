@@ -9,5 +9,5 @@ mhttp = { path = "../mhttp" }
 msmtp = { path = "../msmtp" }
 mstore = { path = "../mstore" }
 postgres = { path = "../../../PostgresClient" }
-encoding = { path = "../../../../CeeSafeLibs/encoding" }
-sha256 = { path = "../../../../CeeSafeLibs/sha256" }
+encoding = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "encoding" }
+sha256 = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "sha256" }

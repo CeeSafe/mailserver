@@ -2,7 +2,10 @@
 
 [[package]]
 name = "encoding"
-source = "path+../../../../CeeSafeLibs/encoding"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "encoding"
+hash = "sha256:bba291a4b8e83d4a62a062e92827301ac87c67d0dc5a2f105302a1cfbc51eb4b"
 
 [[package]]
 name = "mmime"

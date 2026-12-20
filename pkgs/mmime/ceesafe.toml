@@ -10,4 +10,4 @@ tests = ["tests"]
 links = ["iconv"]
 
 [dependencies]
-encoding = { path = "../../../../CeeSafeLibs/encoding" }
+encoding = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "encoding" }

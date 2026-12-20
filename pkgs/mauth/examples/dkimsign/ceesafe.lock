@@ -15,7 +15,10 @@ hash = "sha256:aa52a2f24812f907f59ca5856da99645d4402692a6fc777d8c1269d24dd8f8d2"
 
 [[package]]
 name = "encoding"
-source = "path+../../../../../../CeeSafeLibs/encoding"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "encoding"
+hash = "sha256:bba291a4b8e83d4a62a062e92827301ac87c67d0dc5a2f105302a1cfbc51eb4b"
 
 [[package]]
 name = "mauth"
@@ -31,4 +34,7 @@ source = "path+../../../mmime"
 
 [[package]]
 name = "sha256"
-source = "path+../../../../../../CeeSafeLibs/sha256"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "sha256"
+hash = "sha256:253e3f77a1cc0f1df446b32dfca671efc07a6e63de425209d7da0d64a0059b70"
