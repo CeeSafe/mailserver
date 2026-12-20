@@ -40,7 +40,7 @@ match (report.dmarc.disposition) { DmarcPolicy.Reject => … , DmarcPolicy.Quara
   - that `i=` lies within `d=` and that From is signed;
   - revoked keys (`p=`);
   - at most 5 signatures per message.
-- **Signatures** are checked through OpenSSL, in `CeeSafeLibs/pkey`.
+- **Signatures** are checked by `ceetls_pkey` (ceetls, in CeeSafe; no OpenSSL).
 - **Checked against dkimpy.** `tests/dkim/run.py` runs 78 cases (`tests/dkim/gen.py`). 72 were signed by dkimpy:
   - 8 bodies × 4 canonicalizations × RSA and Ed25519;
   - over-signing, `l=`, a 1024-bit key, two signatures;

@@ -11,7 +11,7 @@ An ACME client (RFC 8555) for one job: certify the server's names with HTTP-01.
   - Every POST is a flattened RS256 JWS with a fresh nonce; badNonce is retried once (§6.5).
   - Problem documents are kept for the log (`problem()`, `detail()`).
 - `keys.cee`:
-  - RSA 2048 keys (through CeeSafeLibs/pkey);
+  - RSA 2048 keys (through `ceetls_pkey`);
   - the account JWK and its thumbprint (RFC 7638);
   - JWS signing, and PEM in and out;
   - certificate requests (PKCS #10) with a subjectAltName for every name, and self-signed placeholder certificates.
