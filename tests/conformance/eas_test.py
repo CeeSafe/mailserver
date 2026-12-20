@@ -78,6 +78,7 @@ BY_NAME = {name: (page, tags) for page, (name, tags) in PAGES.items()}
 class Node:
     def __init__(self, ns, name):
         self.ns, self.name, self.children, self.data = ns, name, [], b""
+        self.opaque = False  # some of the data came as OPAQUE rather than an inline string
 
     def all(self, name):
         out = []
@@ -182,6 +183,7 @@ def decode(data: bytes) -> Node:
         elif b == 0xC3:
             n = read_mb()
             stack[-1].data += data[pos:pos + n]
+            stack[-1].opaque = True
             pos += n
         else:
             ns, tags = PAGES[page]
@@ -580,6 +582,8 @@ class Mail(unittest.TestCase):
         fetched = doc.find("Responses").find("Fetch")
         self.assertEqual(fetched.text("Status"), "1")
         self.assertTrue(fetched.find("Body").find("Data").data.endswith(raw))
+        # As an inline string, as Exchange sends it: iOS cannot display a MIME body sent as opaque data.
+        self.assertFalse(fetched.find("Body").find("Data").opaque, "the MIME body is an inline string")
         # The device goes on with the same key: no replay, no changes, the same key again.
         doc = sync("MAIL1", self.inbox, Mail.key, options=ios_options)
         self.assertEqual(doc.text("Status"), "1")
