@@ -6,4 +6,4 @@ kind = "executable"
 [dependencies]
 mauth = { path = "../.." }
 ceetls_pkey = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "pkey" }
-encoding = { path = "../../../../../../CeeSafeLibs/encoding" }
+encoding = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "encoding" }

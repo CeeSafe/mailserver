@@ -2,7 +2,10 @@
 
 [[package]]
 name = "bcrypt"
-source = "path+../../../../CeeSafeLibs/bcrypt"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "bcrypt"
+hash = "sha256:b7a3b579e62da0e5f7380aa3a0411668b726c7a022e66c6ef0d5835506a138ba"
 
 [[package]]
 name = "ceetls"
@@ -30,7 +33,10 @@ source = "path+../../../../CeeSafeLibs/diskio"
 
 [[package]]
 name = "encoding"
-source = "path+../../../../CeeSafeLibs/encoding"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "encoding"
+hash = "sha256:bba291a4b8e83d4a62a062e92827301ac87c67d0dc5a2f105302a1cfbc51eb4b"
 
 [[package]]
 name = "macme"
@@ -93,17 +99,12 @@ name = "mxml"
 source = "path+../mxml"
 
 [[package]]
-name = "pkey"
-source = "path+../../../../CeeSafeLibs/pkey"
-
-[[package]]
 name = "postgres"
 source = "path+../../../PostgresClient"
 
 [[package]]
 name = "sha256"
-source = "path+../../../../CeeSafeLibs/sha256"
-
-[[package]]
-name = "tls"
-source = "path+../../../../CeeSafeLibs/tls"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "sha256"
+hash = "sha256:253e3f77a1cc0f1df446b32dfca671efc07a6e63de425209d7da0d64a0059b70"

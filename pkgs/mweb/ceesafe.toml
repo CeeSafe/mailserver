@@ -9,8 +9,8 @@ mhttp = { path = "../mhttp" }
 macme = { path = "../macme" }
 ceetls_pkey = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "pkey" }
 diskio = { path = "../../../../CeeSafeLibs/diskio" }
-sha256 = { path = "../../../../CeeSafeLibs/sha256" }
-encoding = { path = "../../../../CeeSafeLibs/encoding" }
+sha256 = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "sha256" }
+encoding = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "encoding" }
 msmtp = { path = "../msmtp" }
 mmime = { path = "../mmime" }
 msieve = { path = "../msieve" }

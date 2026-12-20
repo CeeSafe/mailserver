@@ -13,7 +13,7 @@ mscan = { path = "../mscan" }
 msieve = { path = "../msieve" }
 postgres = { path = "../../../PostgresClient" }
 ceetls_tls = { git = "https://github.com/CeeSafe/ceetls.git", rev = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64", dir = "tls" }
-bcrypt = { path = "../../../../CeeSafeLibs/bcrypt" }
-encoding = { path = "../../../../CeeSafeLibs/encoding" }
-sha256 = { path = "../../../../CeeSafeLibs/sha256" }
+bcrypt = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "bcrypt" }
+encoding = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "encoding" }
+sha256 = { git = "https://github.com/CeeSafe/CeeSafeLibs.git", rev = "4cb2fedee990d5750e6cc475d2d64daafdfb9217", dir = "sha256" }
 diskio = { path = "../../../../CeeSafeLibs/diskio" }

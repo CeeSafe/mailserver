@@ -1,16 +1,28 @@
 # Written by ceesafec fetch (spec/tooling.md §4.3). Commit it with ceesafe.toml.
 
 [[package]]
+name = "ceetls"
+source = "git+https://github.com/CeeSafe/ceetls.git"
+commit = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64"
+hash = "sha256:1521f5b434dbeac5a450edae57a5897c7df688cd64e1de8d56d6c1ee0fd77050"
+
+[[package]]
+name = "ceetls_tls"
+source = "git+https://github.com/CeeSafe/ceetls.git"
+commit = "9e2f618fa09c81abb1f388b6cdbcbfbade88cd64"
+dir = "tls"
+hash = "sha256:1714b688234b4a7fc41cc815a99ff88971d2b0c356eaf9a639886a3a93376c94"
+
+[[package]]
 name = "diskio"
 source = "path+../../../../CeeSafeLibs/diskio"
 
 [[package]]
 name = "encoding"
-source = "path+../../../../CeeSafeLibs/encoding"
-
-[[package]]
-name = "pkey"
-source = "path+../../../../CeeSafeLibs/pkey"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "encoding"
+hash = "sha256:bba291a4b8e83d4a62a062e92827301ac87c67d0dc5a2f105302a1cfbc51eb4b"
 
 [[package]]
 name = "postgres"
@@ -18,8 +30,7 @@ source = "path+../../../PostgresClient"
 
 [[package]]
 name = "sha256"
-source = "path+../../../../CeeSafeLibs/sha256"
-
-[[package]]
-name = "tls"
-source = "path+../../../../CeeSafeLibs/tls"
+source = "git+https://github.com/CeeSafe/CeeSafeLibs.git"
+commit = "4cb2fedee990d5750e6cc475d2d64daafdfb9217"
+dir = "sha256"
+hash = "sha256:253e3f77a1cc0f1df446b32dfca671efc07a6e63de425209d7da0d64a0059b70"
